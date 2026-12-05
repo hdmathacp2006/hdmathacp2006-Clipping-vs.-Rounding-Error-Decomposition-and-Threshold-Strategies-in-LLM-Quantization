@@ -7,8 +7,9 @@ sys.path.insert(0, str(ROOT))
 
 from scripts.plot_lambda import plot
 from scripts.study_lambda import run
+from src.a3_studies import run_a3
 from src.config import Config
-from src.reporting import archived_formats, write_figures
+from src.reporting import archived_formats, matrix_results, write_figures
 from src.tv3_studies import reversal_study, run_cpu_studies, save_table
 
 
@@ -19,6 +20,7 @@ def main():
     folder = config.path("results")
     rows = run(config)
     plot(folder / "tv3")
+    methods = run_a3(config)
     reversal_study(config)
     run_cpu_studies(config)
     write_figures(folder / "tv3")
@@ -28,7 +30,15 @@ def main():
              sai_so=r["mse_total"], thoi_gian_s="", bo_nho_byte="",
              ghi_chu=f'ThanhVien3; c={r["threshold"]}; weight MSE')
         for r in rows]
+    main_rows.extend(
+        dict(phuong_an=f'{r["method"]}/INT{r["bits"]}',
+             bai_toan=f'Qwen3-1.7B-Base/k_proj/{r["case"]}', kich_co=r["n"],
+             sai_so=r["mse_total"], thoi_gian_s="", bo_nho_byte="",
+             ghi_chu=f'{config.owner_for(r["method"])}; c={r["threshold"]}; weight MSE')
+        for r in methods
+    )
     main_rows.extend(archived_formats(config))
+    main_rows.extend(matrix_results(config))
     from scripts.analyze_pair import analyze
     pairs = config.path("snapshots") / "lambda_pair"
     for manifest in sorted(pairs.glob("*/*-manifest.json")):

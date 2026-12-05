@@ -151,3 +151,12 @@ fixture_study:
   - 99.9
   - 100
   outlier_multiplier: 10
+
+a3:
+  refinement_percentiles: [0.985, 0.9925, 0.9975, 0.99925, 0.99975]
+  group_sizes: [32, 64, 128, 256, 512]
+  regime_seeds: [23, 24, 25, 26, 27]
+  regime_size: 8192
+  decision_bits: 4
+  outlier_fractions: [0.001, 0.01, 0.05]
+  outlier_severities: [4, 8, 16, 32, 64]

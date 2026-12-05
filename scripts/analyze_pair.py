@@ -73,6 +73,19 @@ def analyze(directory, stage, config):
              model_weight_bytes=run["evaluation"]["clip_weighted_hist_int4"]["model_weight_bytes"],
              inference_seconds_median=np.median(run["evaluation"]["clip_weighted_hist_int4"]["inference_timing"]["seconds"]))
         for run in pair))
+    measured = []
+    for run in pair:
+        sweep = run["sweep"]["clip_weighted_hist_int4"]
+        result = run["evaluation"]["clip_weighted_hist_int4"]
+        reference = run["evaluation"]["fp32_reference"]
+        measured.append(dict(weight=run["weight"], bits=run["bits"], bins=run["bins"],
+            documents=len(result["doc_stats"]), tokens=result["total_tokens"],
+            mse_clip=sweep["mse_clip"], mse_round=sweep["mse_round"], mse_cross=sweep["mse_cross"],
+            mse_total=sweep["mse_total"], logits_l2=result["logits_l2"],
+            nll_per_token=result["total_nll"]/result["total_tokens"], ppl=result["ppl"],
+            fp32_ppl=reference["ppl"], inference_seconds=np.median(result["inference_timing"]["seconds"]),
+            gpu_function_seconds=run["elapsed_gpu_function_s"], bytes=result["model_weight_bytes"]))
+    save_table(output / "paired_metrics.csv", measured)
     return row
 
 

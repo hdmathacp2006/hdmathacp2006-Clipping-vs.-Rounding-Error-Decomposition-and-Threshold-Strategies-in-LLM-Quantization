@@ -183,3 +183,64 @@ def lambda_pair(run_id: str, stage: str = "pilot", weight: int = 0):
     write_json(directory / f"{stage}-manifest.json",
                {"files": {name: sha256_file(directory / name) for name in names}})
     print(directory)
+
+
+@app.function(**resources, gpu=SETTINGS["gpu"], max_containers=1)
+def matrix_gpu(run_id: str, pilot: bool) -> dict:
+    """Measure all four integer strategies and FP16 storage against one FP32 reference."""
+    import hashlib
+    import importlib.metadata
+    import tempfile
+    import time
+
+    import torch
+
+    from src.config import compute_fingerprint
+    from src.io import sha256_file
+
+    start = time.perf_counter()
+    assets.reload()
+    asset_dir = Path(ASSETS_MOUNT)
+    config = Config.load(Path("/root/qwen-a3/config.yaml"))
+    asset_manifest = read_json(asset_dir / "manifest.json")
+    if (asset_manifest["model_repo"] != config["model"]["repo"]
+            or asset_manifest["model_revision"] != config["model"]["revision"]
+            or asset_manifest["dataset_repo"] != config["dataset"]["repo"]
+            or asset_manifest["dataset_revision"] != config["dataset"]["revision"]):
+        raise ValueError("Prepared assets differ from the configured model or dataset")
+    if sha256_file(asset_dir / asset_manifest["dataset_parquet"]) != asset_manifest["dataset_sha256"]:
+        raise ValueError("Dataset checksum mismatch")
+
+    config.data["evaluation"]["include_fp16_storage"] = True
+    config = Config(config.root, config.data, compute_fingerprint(config.data))
+    source = hashlib.sha256()
+    for path in sorted((config.root / "src").glob("*.py")):
+        source.update(path.name.encode() + sha256_file(path).encode())
+    with tempfile.TemporaryDirectory() as work:
+        runner = ExperimentRunner(config, asset_dir, work, run_id)
+        sweep = runner.sweep()
+        evaluation = runner.evaluate(pilot=pilot)
+    return dict(run_id=run_id, pilot=pilot, config_fingerprint=config.fingerprint, config=config.data,
+                source_sha256=source.hexdigest(), assets=asset_manifest,
+                packages={name: importlib.metadata.version(name) for name in
+                          ("torch", "transformers", "numpy", "safetensors")},
+                gpu=torch.cuda.get_device_name(), cuda=torch.version.cuda,
+                gpu_function_seconds=time.perf_counter()-start, sweep=sweep, evaluation=evaluation)
+
+
+@app.local_entrypoint()
+def matrix(run_id: str, stage: str = "pilot"):
+    """Run a standalone pilot or full calibration and evaluate all storage modes."""
+    from src.io import sha256_file, write_json
+
+    if stage not in ("pilot", "full"):
+        raise ValueError("stage must be pilot or full")
+    folder = run_directory(CONFIG.path("snapshots") / "matrix", run_id) / stage
+    path = folder / "matrix.json"
+    if path.exists():
+        raise FileExistsError(f"{path} already exists")
+    payload = matrix_gpu.remote(run_id, stage == "pilot")
+    payload["launcher_sha256"] = sha256_file(Path(__file__))
+    write_json(path, payload)
+    write_json(folder / "manifest.json", {"files": {path.name: sha256_file(path)}})
+    print(folder)

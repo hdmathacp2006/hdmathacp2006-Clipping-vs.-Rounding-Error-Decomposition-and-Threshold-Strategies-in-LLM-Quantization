@@ -368,6 +368,22 @@ class EvaluationStage:
             )
             self.restore_original_weights(state_dict, backup, checkpoint, tensor_names, device)
             clear_cuda_cache(device)
+        if eval_cfg.get("include_fp16_storage", False):
+            fp16_path = weight_dir / "fp16.pt"
+            torch.save({k: v.to(device="cpu", dtype=torch.float16) if v.is_floating_point()
+                        else v.cpu() for k, v in state_dict.items()}, fp16_path)
+            stored_bytes = fp16_path.stat().st_size
+            stored = torch.load(fp16_path, map_location="cpu", weights_only=True)
+            with no_grad_context():
+                for name, value in stored.items():
+                    state_dict[name].copy_(value)
+            del stored
+            fp16 = evaluator.evaluate(reference=False, label="float16_storage", batch_size=batch_size)
+            fp16["inference_timing"] = qwen.inference_seconds(windows, eval_cfg)
+            fp16["model_weight_bytes"] = stored_bytes
+            fp16["delta_ppl"] = fp16["ppl"] - ref["ppl"]
+            results["float16_storage"] = fp16
+            fp16_path.unlink()
         return results
 
 

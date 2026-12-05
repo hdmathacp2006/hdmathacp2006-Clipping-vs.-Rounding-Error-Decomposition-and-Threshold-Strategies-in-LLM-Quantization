@@ -5,8 +5,8 @@ from time import perf_counter
 import numpy as np
 
 from src.io import host_peak_rss_bytes, write_csv_rows
-from src.quantize import quantize_tensor
-from src.strategies import ClipWeightedHistogramMse, ThresholdRequest
+from src.quantize import quantize_groupwise_numpy, quantize_tensor
+from src.strategies import ClipWeightedHistogramMse, ThresholdRequest, build_all_strategies
 from src.studies import log_log_slope
 
 
@@ -45,9 +45,9 @@ def coverage(settings):
 
 
 def benchmark(job):
-    phase, size, settings = job
+    method, phase, size, settings = job
     values = np.random.default_rng(settings["seed"]).normal(size=size)
-    selector = ClipWeightedHistogramMse(settings["bins"], settings["weight"])
+    selector = build_all_strategies(settings["quantization"])[method]
     request = ThresholdRequest(values, settings["bits"], chunk_elements=settings["chunk"])
     threshold = float(np.max(np.abs(values)))
     rows = []
@@ -55,9 +55,11 @@ def benchmark(job):
         start = perf_counter()
         if phase == "select":
             selector.select(request)
+        elif method == "group128_quant":
+            quantize_groupwise_numpy(values, settings["bits"], selector.group_size)
         else:
             quantize_tensor(values, settings["bits"], threshold)
-        rows.append(dict(phase=phase, size=size, repeat=repeat, seconds=perf_counter()-start,
+        rows.append(dict(method=method, phase=phase, size=size, repeat=repeat, seconds=perf_counter()-start,
                          peak_rss_bytes=host_peak_rss_bytes()))
     return rows
 
@@ -72,23 +74,26 @@ def run_cpu_studies(config):
     folder = config.path("results") / "tv3"
     save_table(folder / "coverage.csv", coverage(analysis))
     q = config["quantization"]
-    settings = dict(seed=config["seed"], bins=q["histogram_bins"], weight=q["clip_weight"],
-                    bits=q["bits"][0], chunk=q["chunk_elements"], repeats=analysis["complexity_repeats"])
+    settings = dict(seed=config["seed"], quantization=q, bits=q["bits"][0],
+                    chunk=q["chunk_elements"], repeats=analysis["complexity_repeats"])
     rows, slopes = [], []
-    for phase in ("select", "quantize"):
-        medians = []
-        for size in analysis["complexity_sizes"]:
-            with ProcessPoolExecutor(max_workers=1) as pool:
-                samples = pool.submit(benchmark, (phase, size, settings)).result()
-            rows.extend(samples)
-            medians.append((size, np.median([r["seconds"] for r in samples]), samples[-1]["peak_rss_bytes"]))
-        for minimum in (min(analysis["complexity_sizes"]), analysis["large_n_minimum"]):
-            subset = np.asarray([row for row in medians if row[0] >= minimum])
-            for index, metric in enumerate(("seconds", "peak_rss_bytes"), start=1):
-                if np.any(subset[:, index] <= 0):
-                    raise RuntimeError(f"Unavailable measurement: {metric}")
-                slope, r2 = log_log_slope(subset[:, 0], subset[:, index])
-                slopes.append(dict(phase=phase, metric=metric, minimum=minimum, slope=slope, r2=r2))
+    for method in build_all_strategies(q):
+        for phase in ("select", "quantize"):
+            medians = []
+            for size in analysis["complexity_sizes"]:
+                with ProcessPoolExecutor(max_workers=1) as pool:
+                    samples = pool.submit(benchmark, (method, phase, size, settings)).result()
+                rows.extend(samples)
+                medians.append((size, np.median([r["seconds"] for r in samples]),
+                                samples[-1]["peak_rss_bytes"]))
+            for minimum in (min(analysis["complexity_sizes"]), analysis["large_n_minimum"]):
+                subset = np.asarray([row for row in medians if row[0] >= minimum])
+                for index, metric in enumerate(("seconds", "peak_rss_bytes"), start=1):
+                    if np.any(subset[:, index] <= 0):
+                        raise RuntimeError(f"Unavailable measurement: {metric}")
+                    slope, r2 = log_log_slope(subset[:, 0], subset[:, index])
+                    slopes.append(dict(method=method, phase=phase, metric=metric,
+                                       minimum=minimum, slope=slope, r2=r2))
     save_table(folder / "complexity_loglog.csv", rows)
     save_table(folder / "complexity_slopes.csv", slopes)
 
