@@ -9,7 +9,7 @@ from scripts.plot_lambda import plot
 from scripts.study_lambda import run
 from src.config import Config
 from src.reporting import archived_formats, write_figures
-from src.tv3_studies import run_cpu_studies, save_table
+from src.tv3_studies import reversal_study, run_cpu_studies, save_table
 
 
 def main():
@@ -19,6 +19,7 @@ def main():
     folder = config.path("results")
     rows = run(config)
     plot(folder / "tv3")
+    reversal_study(config)
     run_cpu_studies(config)
     write_figures(folder / "tv3")
     main_rows = [
@@ -28,6 +29,17 @@ def main():
              ghi_chu=f'ThanhVien3; c={r["threshold"]}; weight MSE')
         for r in rows]
     main_rows.extend(archived_formats(config))
+    from scripts.analyze_pair import analyze
+    pairs = config.path("snapshots") / "lambda_pair"
+    for manifest in sorted(pairs.glob("*/*-manifest.json")):
+        stage = manifest.name.split("-")[0]
+        if stage not in ("pilot", "full"):
+            continue
+        row = analyze(manifest.parent, stage, config)
+        main_rows.append(dict(phuong_an="lambda5-lambda1/INT4",
+                              bai_toan=f"WikiText-2/{stage}/{row['run_id']}", kich_co=row["tokens"],
+                              sai_so=row["delta_nll_per_token"], thoi_gian_s="", bo_nho_byte="",
+                              ghi_chu=f"ThanhVien3; paired NLL/token CI [{row['ci_low']}, {row['ci_high']}]"))
     save_table(folder / 'ket_qua.csv', main_rows)
 
 

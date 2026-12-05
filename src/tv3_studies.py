@@ -91,3 +91,27 @@ def run_cpu_studies(config):
                 slopes.append(dict(phase=phase, metric=metric, minimum=minimum, slope=slope, r2=r2))
     save_table(folder / "complexity_loglog.csv", rows)
     save_table(folder / "complexity_slopes.csv", slopes)
+
+def reversal_study(config):
+    folder = config.path("fixture")
+    original = np.load(folder / "weights.npy").astype(np.float64)
+    bits = config["fixture_study"]["bits"][0]
+    qmax = (1 << (bits-1)) - 1
+    maximum = np.max(np.abs(original))
+    aligned = np.rint(original / maximum * qmax) * (maximum/qmax)
+    stressed = original.copy()
+    stressed[np.argmax(np.abs(stressed))] *= config["fixture_study"]["outlier_multiplier"]
+    rows = []
+    for case, tensor in (("original", original), ("outlier", stressed), ("grid_aligned", aligned)):
+        maximum = np.max(np.abs(tensor))
+        step = maximum/qmax
+        distance = np.mean((tensor - np.rint(tensor/step)*step)**2)
+        selector = ClipWeightedHistogramMse(config["fixture_study"]["bins"], 1)
+        selected = selector.select(ThresholdRequest(tensor, bits))
+        for name, threshold in (("hist_lambda1", selected), ("P100", maximum)):
+            errors = quantize_tensor(tensor, bits, threshold).breakdown
+            rows.append(dict(case=case, method=name, bits=bits, threshold=threshold,
+                             grid_residual_mse=distance, dynamic_range=maximum,
+                             mse_total=errors.mse_total, mse_clip=errors.mse_clip,
+                             mse_round=errors.mse_round))
+    save_table(config.path("results") / "tv3" / "reversal.csv", rows)

@@ -20,3 +20,15 @@ def test_ratio_uses_token_weighted_paired_document_sums():
 def test_pair_rejects_different_model_environment():
     with pytest.raises(ValueError, match="base_fingerprint"):
         compare([dict(weight=1, base_fingerprint="a"), dict(weight=5, base_fingerprint="b")], {})
+
+def test_complete_pair_keeps_document_pairing_when_order_changes():
+    def run(weight):
+        rows = [dict(doc_index=1, tokens=1, nll=1.0), dict(doc_index=2, tokens=3, nll=3.0)]
+        measured = [dict(d, nll=d["nll"] + (weight == 5) * d["tokens"] * .125) for d in rows]
+        return dict(base_fingerprint="cfg", source_sha256="src", run_id="test", assets={}, gpu="test",
+                    cuda="", packages={}, bins=128, bits=4, pilot=False, launcher_sha256="launch",
+                    checkout_commit=None, weight=weight, evaluation={
+                        "fp32_reference": dict(doc_stats=rows, windows_sha256="same"),
+                        "clip_weighted_hist_int4": dict(doc_stats=measured[::-1] if weight == 5 else measured)})
+    result = compare([run(1), run(5)], dict(bootstrap_samples=100, confidence=.95, bootstrap_seed=23))
+    assert (result["delta_nll_per_token"], result["ci_low"], result["ci_high"]) == (.125, .125, .125)

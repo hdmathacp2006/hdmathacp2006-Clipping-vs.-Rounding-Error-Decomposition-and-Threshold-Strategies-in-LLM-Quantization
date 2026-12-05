@@ -156,6 +156,7 @@ def lambda_gpu(weight: int, pilot: bool, run_id: str) -> dict:
 
 @app.local_entrypoint()
 def lambda_pair(run_id: str, stage: str = "pilot", weight: int = 0):
+    import subprocess
     from src.io import write_json, sha256_file
 
     if stage not in ("pilot", "full"):
@@ -171,6 +172,10 @@ def lambda_pair(run_id: str, stage: str = "pilot", weight: int = 0):
             raise FileExistsError(f"{path} already exists. Use a fresh run ID.")
     for weight in weights:
         payload = lambda_gpu.remote(weight, stage == "pilot", run_id)
+        commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"],
+                                capture_output=True, text=True)
+        payload["checkout_commit"] = commit.stdout.strip() or None
+        payload["launcher_sha256"] = sha256_file(Path(__file__))
         write_json(directory / f"{stage}-lambda{weight}.json", payload)
     names = [f"{stage}-lambda{w}.json" for w in (1, 5)]
     if not all((directory / n).is_file() for n in names):

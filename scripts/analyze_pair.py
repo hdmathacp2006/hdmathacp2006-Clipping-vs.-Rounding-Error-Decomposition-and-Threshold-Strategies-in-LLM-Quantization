@@ -22,7 +22,7 @@ def compare(pair, settings):
     if [first["weight"], second["weight"]] != [1, 5]:
         raise ValueError("Expected lambda 1 then lambda 5")
     for field in ("base_fingerprint", "source_sha256", "run_id", "assets", "gpu", "cuda",
-                  "packages", "bins", "bits", "pilot"):
+                  "packages", "bins", "bits", "pilot", "launcher_sha256", "checkout_commit"):
         if first[field] != second[field]:
             raise ValueError(f"Unmatched {field}")
     for run in pair:
