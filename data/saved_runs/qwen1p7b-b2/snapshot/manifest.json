@@ -1,0 +1,8 @@
+{
+  "config_fingerprint": "fb8b538e0d49eafe8cefc2136f1e9744d6c84973cf8630aea75a4e9df2aa9b29",
+  "files": {
+    "eval_summary.json": "4848eee3be2b0b8617537e68190a11c9e44fdee4cb777d27047f4a10c4fec77a",
+    "hadamard_ablation.json": "aa5e382620e3e03f184c9fa8c74b421651b92579b287cf0224c8c76252508242",
+    "sweep_summary.json": "b21568fecb777e991633d295188b67cb3b7f3e600afdfa3bd5f481529938eb37"
+  }
+}

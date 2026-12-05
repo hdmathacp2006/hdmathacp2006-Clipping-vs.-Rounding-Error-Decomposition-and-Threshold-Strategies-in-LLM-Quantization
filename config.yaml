@@ -78,6 +78,8 @@ analysis:
   complexity_repeats: 7
   confidence: 0.95
   bootstrap_samples: 2000
+  archived_run: qwen1p7b-b2
+  large_n_minimum: 262144
   coverage_trials: 1000
   coverage_sizes:
   - 8

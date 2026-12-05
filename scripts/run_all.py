@@ -1,0 +1,35 @@
+import argparse
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from scripts.plot_lambda import plot
+from scripts.study_lambda import run
+from src.config import Config
+from src.reporting import archived_formats, write_figures
+from src.tv3_studies import run_cpu_studies, save_table
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", required=True, type=Path)
+    config = Config.load(parser.parse_args().config)
+    folder = config.path("results")
+    rows = run(config)
+    plot(folder / "tv3")
+    run_cpu_studies(config)
+    write_figures(folder / "tv3")
+    main_rows = [
+        dict(phuong_an=f'{r["method"]}@{r["parameter"]}/INT{r["bits"]}',
+             bai_toan=f'Qwen3-1.7B-Base/k_proj/{r["case"]}', kich_co=r["n"],
+             sai_so=r["mse_total"], thoi_gian_s="", bo_nho_byte="",
+             ghi_chu=f'ThanhVien3; c={r["threshold"]}; weight MSE')
+        for r in rows]
+    main_rows.extend(archived_formats(config))
+    save_table(folder / 'ket_qua.csv', main_rows)
+
+
+if __name__ == "__main__":
+    main()

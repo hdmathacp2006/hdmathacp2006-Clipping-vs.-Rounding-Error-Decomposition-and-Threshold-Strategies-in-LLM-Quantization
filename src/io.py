@@ -184,7 +184,7 @@ def host_peak_rss_bytes() -> int:
         counters.cb = ctypes.sizeof(ProcessMemoryCounters)
         handle = ctypes.windll.kernel32.GetCurrentProcess()
         ok = ctypes.windll.psapi.GetProcessMemoryInfo(
-            handle, ctypes.byref(counters), counters.cb
+            ctypes.c_void_p(handle), ctypes.byref(counters), counters.cb
         )
         return int(counters.PeakWorkingSetSize) if ok else 0
     try:
