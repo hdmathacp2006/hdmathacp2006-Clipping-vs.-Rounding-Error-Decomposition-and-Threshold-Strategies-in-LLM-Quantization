@@ -21,7 +21,7 @@ Các phép lượng tử nguyên đều đối xứng và zero point bằng 0. B
 
 Clipping MSE đo sai khác từ trọng số gốc đến giá trị đã kẹp. Rounding MSE đo từ giá trị đã kẹp đến giá trị tái tạo. Tổng MSE đo trực tiếp từ trọng số gốc đến giá trị tái tạo. Mọi đại lượng đều chia số trọng số thật. Hạng chéo được ghi để kiểm tra phân rã.
 
-[Đường quét](../results/a3/percentile_sweep.csv), [cực tiểu trên lưới](../results/a3/threshold_minima.csv) và [điểm bốn selector](../results/a3/method_comparison.csv) được sinh từ cùng fixture và bit-width. MinMax, ACIQ và histogram chia sẻ đường quét per-tensor. Với Group128, cùng một phân vị được áp dụng riêng trong từng nhóm. Cực tiểu chỉ xác định trong tập điểm đã đo. Phần PPL và logits mới đọc từ ma trận Modal sau khi có snapshot full.
+[Đường quét](../results/a3/percentile_sweep.csv), [cực tiểu trên lưới](../results/a3/threshold_minima.csv) và [điểm bốn selector](../results/a3/method_comparison.csv) được sinh từ cùng fixture và bit-width. MinMax, ACIQ và histogram chia sẻ đường quét per-tensor. Với Group128, cùng một phân vị được áp dụng riêng trong từng nhóm. Cực tiểu chỉ xác định trong tập điểm đã đo. Trên mẫu gốc INT4, cực tiểu per-tensor nằm ở P99,25 với MSE 3,8322 × 10⁻⁵. Cực tiểu group-wise nằm ở P99,75 với MSE 2,8940 × 10⁻⁵. Rounding lớn hơn clipping tại cả hai điểm. P100 của Group128 có MSE 3,2710 × 10⁻⁵ trên cùng mẫu. Phần PPL và logits mới đọc từ ma trận Modal sau khi có snapshot full.
 
 ## 4. Độ phức tạp và chi phí
 
@@ -33,14 +33,22 @@ Chọn MinMax bằng một phép giảm cực đại tốn tuyến tính theo s�
 
 | Phương án | Bằng chứng cho lợi thế | Bằng chứng cho giới hạn |
 |---|---|---|
-| MinMax | Clipping bằng 0 trong [bảng cùng fixture](../results/a3/method_comparison.csv). | Bước lớn khi có outlier. Đọc cột rounding và tổng MSE trên cùng bảng. |
-| ACIQ | Một nghiệm theo bit-width và một thống kê theo tensor. So tổng MSE với MinMax trên [cùng fixture](../results/a3/method_comparison.csv). | So cột clipping ước lượng và clipping thực khi có một outlier trong [bảng ACIQ](../results/a3/aciq_proxy.csv). |
-| Histogram | Đo sai lệch nhỏ hoặc bằng 0 trên các mẫu đã đo tại [cạnh bin tối ưu](../results/a3/histogram_objective_summary.csv). | Ca outlier có thể làm điểm rounding xấp xỉ lệch mạnh. Đọc hai hàm mục tiêu tại cùng cạnh bin trong [bảng điểm](../results/a3/histogram_objectives.csv). |
-| Group128 | Bước lượng tử cục bộ hạn chế ảnh hưởng của một outlier. So MSE trên cùng fixture. | Nhiều nhóm cần thêm scale. Xem [byte fixture theo G](../results/a3/group_size_sweep.csv) và tránh dùng byte fixture để suy dung lượng mô hình. |
+| MinMax | Clipping bằng 0 trên mẫu gốc và mẫu outlier INT4. | MSE tăng từ 1,3652 × 10⁻⁴ lên 1,4178 × 10⁻³ sau khi tăng một outlier. [Số đo](../results/a3/method_comparison.csv) |
+| ACIQ | MSE mẫu gốc INT4 là 4,1109 × 10⁻⁵, thấp hơn MinMax 69,9%. [Số đo](../results/a3/method_comparison.csv) | Với outlier INT8, clipping ước lượng là 8,6934 × 10⁻⁸, còn phép đo trực tiếp là 8,0201 × 10⁻⁴. [Số đo](../results/a3/aciq_proxy.csv) |
+| Histogram | Với 128 bin, mẫu gốc INT4 và λ=5 chọn đúng cạnh tối ưu của mục tiêu có trọng số. | Với outlier và cùng thiết lập, mục tiêu có trọng số thực cao hơn 144,3% so với cạnh tối ưu. [Đối chiếu cạnh bin](../results/a3/histogram_objective_summary.csv) |
+| Group128 | Trên mẫu gốc INT4, MSE Group128 là 3,2710 × 10⁻⁵, thấp hơn MinMax per-tensor. [Số đo](../results/a3/method_comparison.csv) | Gói NPZ fixture 5.618 byte tại G=128, so với 5.366 byte khi cả tensor là một nhóm. [Byte đo trên tệp](../results/a3/group_size_sweep.csv) |
 
 ## 6. Bảng quyết định và thí nghiệm nghịch
 
-[Bảng quyết định](../results/a3/decision_table.csv) ghi tỷ lệ và độ lớn outlier, phương án đối chiếu và khoảng tin cậy ghép theo seed. Cột winner là kết luận chỉ khi khoảng chênh MSE nằm hẳn về một phía. [CSV từng seed](../results/a3/regime_runs.csv) cho phép kiểm tra lại.
+[Bảng quyết định](../results/a3/decision_table.csv) ghi tỷ lệ và độ lớn outlier, phương án đối chiếu và khoảng tin cậy ghép theo seed. Cột winner là kết luận chỉ khi khoảng chênh MSE nằm hẳn về một phía. Ví dụ ở INT4 với ACIQ trừ MinMax:
+
+| Tỷ lệ outlier đặt trước | Biên độ theo độ lệch chuẩn mẫu gốc | Chênh MSE trung bình | Phương án thắng |
+|---:|---:|---:|---|
+| 0,1% | 16 | −0,29759 | ACIQ |
+| 0,1% | 32 | +0,15750 | MinMax |
+| 1% | 8 | +0,22013 | MinMax |
+
+Với tỷ lệ đặt trước 0,1%, điểm đổi hạng quan sát được nằm giữa hai biên độ đã thử là 16 và 32. Các con số áp dụng cho dữ liệu tổng hợp có kiểm soát này.  [CSV từng seed](../results/a3/regime_runs.csv) cho phép kiểm tra lại.
 
 [Thí nghiệm nghịch](../results/tv3/reversal.csv) dùng cùng mẫu INT4 và đặt một phiên bản của trọng số đúng lên lưới P100. Histogram thắng trên trọng số gốc. P100 thắng khi trọng số nằm đúng trên lưới vì sai số tái tạo bằng 0. Đây là phép thử cơ chế trên một họ tensor có kiểm soát.
 
@@ -50,4 +58,4 @@ Cặp Modal đã có dùng bootstrap ghép cặp theo tài liệu. Mỗi lượt
 
 ## 8. Hạn chế, dự đoán sai và điều sẽ làm khác
 
-Đối chiếu [tệp dự đoán](du_doan.md) với số liệu và nêu tính chất đã được kiểm chứng trên mẫu nào. Phép quét fixture chưa đại diện cho mọi lớp. Cực tiểu có thể dịch nếu đổi lưới. Snapshot kỹ thuật cũ và ma trận mới phải được đọc theo định nghĩa riêng của cột thời gian và dung lượng. Sau khi có ma trận full, cập nhật so sánh cùng điều kiện giữa các định dạng và biên dịch bản PDF nộp.
+Ba dự đoán TV3 đã ghi phù hợp với phép đo đã thực hiện. Trên fixture, tăng λ làm ngưỡng không giảm và clipping không tăng ở lưới đã thử. Ở INT4, λ=5 tăng MSE và giảm clipping so với λ=1, còn bước lượng tử tăng sau khi tăng outlier. Trên WikiText, λ=5 giảm NLL/token trong cặp mới. Đối chiếu từ [dự đoán](du_doan.md), [sweep fixture](../results/tv3/lambda_sweep.csv) và [CI Modal](../results/tv3/tv3-20261205-231213/full/uncertainty_ci.csv). Phép quét fixture chưa đại diện cho mọi lớp. Cực tiểu có thể dịch nếu đổi lưới. Snapshot kỹ thuật cũ và ma trận mới phải được đọc theo định nghĩa riêng của cột thời gian và dung lượng. Sau khi có ma trận full, cập nhật so sánh cùng điều kiện giữa các định dạng và biên dịch bản PDF nộp.
