@@ -42,3 +42,8 @@ def test_histogram_threshold_matches_direct_tail_sum(bits: int) -> None:
 
     expected = candidates[np.argmin(scores)]
     assert strategy.select(ThresholdRequest(weights, bits)) == expected
+
+def test_measured_mse_uses_all_weights_as_denominator():
+    values = np.array([-2.0, 0.5, 0.0, 1.0])
+    errors = quantize_tensor(values, bits=2, threshold=1.0).breakdown
+    assert (errors.mse_clip, errors.mse_round, errors.mse_total) == (0.25, 0.0625, 0.3125)
