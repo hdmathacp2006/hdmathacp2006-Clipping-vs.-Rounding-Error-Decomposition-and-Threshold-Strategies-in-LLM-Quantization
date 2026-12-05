@@ -69,7 +69,9 @@ def analyze(directory, stage, config):
     save_table(output / "uncertainty_ci.csv", [row])
     save_table(output / "sensitivity_and_budget.csv", (
         dict(weight=run["weight"], gpu_function_hours=run["elapsed_gpu_function_s"]/3600,
-             ppl=run["evaluation"]["clip_weighted_hist_int4"]["ppl"])
+             ppl=run["evaluation"]["clip_weighted_hist_int4"]["ppl"],
+             model_weight_bytes=run["evaluation"]["clip_weighted_hist_int4"]["model_weight_bytes"],
+             inference_seconds_median=np.median(run["evaluation"]["clip_weighted_hist_int4"]["inference_timing"]["seconds"]))
         for run in pair))
     return row
 

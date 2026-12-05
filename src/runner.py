@@ -327,6 +327,18 @@ class EvaluationStage:
         codec = VariantCodec()
         tensor_names = self.config.target_tensor_names()
         state_dict = qwen.model.state_dict()
+        import torch
+
+        weight_dir = self.run_root / "weight_sizes"
+        weight_dir.mkdir(parents=True, exist_ok=True)
+        reference_path = weight_dir / "fp32.pt"
+        torch.save(state_dict, reference_path)
+        ref["model_weight_bytes"] = reference_path.stat().st_size
+        reference_path.unlink()
+        target_set = set(tensor_names)
+        shared_path = weight_dir / "unquantized.pt"
+        torch.save({k: v for k, v in state_dict.items() if k not in target_set}, shared_path)
+        shared_bytes = shared_path.stat().st_size
         backup = (
             {k: state_dict[k].detach().clone() for k in tensor_names}
             if int(self.config["model"]["layers"]) <= 32
@@ -345,6 +357,8 @@ class EvaluationStage:
             eval_res["inference_timing"] = qwen.inference_seconds(windows, eval_cfg)
             eval_res["delta_ppl"] = eval_res["ppl"] - ref["ppl"]
             eval_res["variant_bytes"] = variant_bytes
+            eval_res["unquantized_weight_bytes"] = shared_bytes
+            eval_res["model_weight_bytes"] = shared_bytes + variant_bytes
             results[key] = eval_res
             print_progress(
                 idx,
