@@ -2,12 +2,12 @@
 
 Strategies:
     1. ``MinMax`` (ThanhVien1): Per-tensor zero-clipping baseline, ``O(n)``.
-    2. ``AciqLaplace`` (ThanhVien2): Exact analytical Laplace clipping solving
-       ``u * exp(u) = 12 * qmax^2`` via 64-step bisection, ``O(n)``.
+    2. ``AciqLaplace`` (ThanhVien2): Laplace approximation solved by
+       ``u * exp(u) = 12 * qmax^2`` via 64-step bisection, ``O(n + I)``.
     3. ``ClipWeightedHistogramMse`` (ThanhVien3): Non-parametric 1-pass histogram
        optimizer minimizing ``lambda_clip * MSE_clip(c) + MSE_round(c)``, ``O(n + B)``.
     4. ``Group128Quant`` (ThanhVien4): Group-wise ``G=128`` symmetric MinMax
-       quantization breaking the 1D per-tensor U-curve, ``O(n)``.
+       quantization with one scale per group, ``O(n)``.
 """
 from __future__ import annotations
 
@@ -105,7 +105,7 @@ class MinMax(ClipStrategy):
         Returns:
             Maximum absolute magnitude ``c >= 0.0`` in ``request.values``.
         """
-        raise NotImplementedError("TODO (ThanhVien1): Implement MinMax.select().")
+        return float(request.resolved_stats(ops_for(request.values)).max_abs)
 
 
 class AciqLaplace(ClipStrategy):
@@ -144,7 +144,15 @@ class AciqLaplace(ClipStrategy):
         Returns:
             Dimensionless optimal clipping ratio ``u = c* / b``.
         """
-        raise NotImplementedError("TODO (ThanhVien2): Implement AciqLaplace.optimal_alpha_ratio().")
+        target = math.log(12.0) + 2 * math.log(qmax_for_bits(bits))
+        lower, upper = 0.0, max(1.0, target)
+        for _ in range(self.iterations):
+            middle = (lower + upper) / 2
+            if middle + math.log(middle) < target:
+                lower = middle
+            else:
+                upper = middle
+        return (lower + upper) / 2
 
     def select(self, request: ThresholdRequest) -> float:
         """Return analytical Laplace clipping threshold ``min(u* * b, max |x|)``.
@@ -155,7 +163,8 @@ class AciqLaplace(ClipStrategy):
         Returns:
             Clipping threshold ``c`` in ``[0.0, max_abs]``.
         """
-        raise NotImplementedError("TODO (ThanhVien2): Implement AciqLaplace.select().")
+        stats = request.resolved_stats(ops_for(request.values))
+        return min(self.optimal_alpha_ratio(request.bits) * stats.mean_abs, stats.max_abs)
 
 
 class ClipWeightedHistogramMse(ClipStrategy):
@@ -226,14 +235,14 @@ class ClipWeightedHistogramMse(ClipStrategy):
 
 
 class Group128Quant(ClipStrategy):
-    """Group-wise ``G=128`` symmetric MinMax quantization breaking the per-tensor U-curve.
+    """Group-wise symmetric MinMax quantization with one scale per group.
 
     Owner:
         ThanhVien4.
 
     Assigns an independent symmetric scale ``max|x_g| / qmax`` to every contiguous
     block of ``group_size`` elements, eliminating clipping error (``mse_clip == 0``)
-    while reducing rounding error by over an order of magnitude at INT4.
+    and limiting the influence of a large weight to its own group.
     """
 
     name: str = "group128_quant"
@@ -251,7 +260,7 @@ class Group128Quant(ClipStrategy):
         self.group_size = int(group_size)
 
     def select(self, request: ThresholdRequest) -> float:
-        """Return the mean group clipping threshold across all ``G=128`` blocks.
+        """Return the mean group clipping threshold across blocks of size ``group_size``.
 
         Args:
             request: Threshold selection request.
@@ -259,7 +268,21 @@ class Group128Quant(ClipStrategy):
         Returns:
             Mean group threshold ``E_g[max |x_g|]``.
         """
-        raise NotImplementedError("TODO (ThanhVien4): Implement Group128Quant.select().")
+        values = request.values
+        if type(values).__module__.startswith("torch"):
+            import torch
+            from torch.nn.functional import pad
+
+            flat = values.detach().to(dtype=torch.float64).reshape(-1)
+            if flat.numel() == 0:
+                return 0.0
+            groups = pad(flat, (0, -flat.numel() % self.group_size)).reshape(-1, self.group_size)
+            return float(groups.abs().amax(dim=1).mean().item())
+        flat = np.asarray(values, dtype=np.float64).ravel()
+        if not flat.size:
+            return 0.0
+        groups = np.pad(flat, (0, -flat.size % self.group_size)).reshape(-1, self.group_size)
+        return float(np.max(np.abs(groups), axis=1).mean())
 
     def quantize(self, request: ThresholdRequest) -> QuantResult:
         """Quantize ``request.values`` in ``group_size`` blocks and return ``QuantResult``.
@@ -270,7 +293,8 @@ class Group128Quant(ClipStrategy):
         Returns:
             ``QuantResult`` with exact float64 group-wise ``ErrorBreakdown``.
         """
-        raise NotImplementedError("TODO (ThanhVien4): Implement Group128Quant.quantize().")
+        result, _ = quantize_groupwise(request.values, request.bits, self.group_size)
+        return result
 
 
 STRATEGY_NAMES = (MinMax.name, AciqLaplace.name, ClipWeightedHistogramMse.name, Group128Quant.name)

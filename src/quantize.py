@@ -267,31 +267,73 @@ def quantize_per_channel(
 
 
 def quantize_groupwise_torch(values: Any, bits: int, group_size: int) -> tuple[QuantResult, Any]:
-    """Quantize a PyTorch tensor in contiguous symmetric MinMax groups in float64.
+    import torch
+    from torch.nn.functional import pad
 
-    Args:
-        values: Input ``torch.Tensor``.
-        bits: Target integer bit-width.
-        group_size: Number of contiguous elements per quantization scale group.
+    qmax = qmax_for_bits(bits)
+    original = values.detach().to(dtype=torch.float64)
+    flat = original.reshape(-1)
+    count = flat.numel()
+    if count == 0:
+        codes = original.to(dtype=torch.int8)
+        return QuantResult(bits, 0.0, 1.0, codes, original, ErrorBreakdown.empty()), flat
 
-    Returns:
-        Tuple ``(QuantResult, group_scales_f64)``.
-    """
-    raise NotImplementedError("TODO (ThanhVien4): Implement quantize_groupwise_torch().")
+    groups = pad(flat, (0, -count % group_size)).reshape(-1, group_size)
+    thresholds = groups.abs().amax(dim=1)
+    scales = torch.where(thresholds > 0.0, thresholds / qmax, 1.0)
+    group_codes = (groups / scales[:, None]).round().clamp(-qmax, qmax).to(torch.int8)
+    codes = group_codes.reshape(-1)[:count].reshape(original.shape)
+    restored = (group_codes * scales[:, None]).reshape(-1)[:count].reshape(original.shape)
+    sse = float((original - restored).square().sum().item())
+    breakdown = ErrorBreakdown(count, 0.0, sse, 0.0, sse, 0)
+    result = QuantResult(
+        bits, float(thresholds.mean().item()), float(scales.mean().item()), codes, restored, breakdown
+    )
+    return result, scales
 
 
-def quantize_groupwise_numpy(values: Any, bits: int, group_size: int) -> tuple[QuantResult, np.ndarray]:
-    """Quantize a NumPy array in contiguous symmetric MinMax groups in float64.
+def quantize_groupwise_numpy(
+    values: Any, bits: int, group_size: int, *, percentile: float = 1.0
+) -> tuple[QuantResult, np.ndarray]:
+    """Quantize consecutive groups; exclude final-group padding from all measurements."""
+    if not 0 < percentile <= 1:
+        raise ValueError("Group percentile must be in (0, 1]")
+    qmax = qmax_for_bits(bits)
+    original = np.asarray(values, dtype=np.float64)
+    flat = original.ravel()
+    count = flat.size
+    if count == 0:
+        codes = original.astype(np.int8)
+        return QuantResult(bits, 0.0, 1.0, codes, original, ErrorBreakdown.empty()), flat
 
-    Args:
-        values: Input array-like numeric data.
-        bits: Target integer bit-width.
-        group_size: Number of contiguous elements per quantization scale group.
-
-    Returns:
-        Tuple ``(QuantResult, group_scales_f64)``.
-    """
-    raise NotImplementedError("TODO (ThanhVien4): Implement quantize_groupwise_numpy().")
+    groups = np.pad(flat, (0, -count % group_size)).reshape(-1, group_size)
+    if percentile == 1:
+        thresholds = np.max(np.abs(groups), axis=1)
+        clipped = groups
+    else:
+        thresholds = np.quantile(np.abs(groups), percentile, axis=1)
+        remainder = count % group_size
+        if remainder:
+            thresholds[-1] = np.quantile(np.abs(groups[-1, :remainder]), percentile)
+        clipped = np.clip(groups, -thresholds[:, None], thresholds[:, None])
+    scales = np.where(thresholds > 0.0, thresholds / qmax, 1.0)
+    group_codes = np.clip(np.rint(clipped / scales[:, None]), -qmax, qmax).astype(np.int8)
+    codes = group_codes.ravel()[:count].reshape(original.shape)
+    restored = (group_codes * scales[:, None]).ravel()[:count].reshape(original.shape)
+    clipped_values = clipped.ravel()[:count]
+    clipping = flat - clipped_values
+    rounding = clipped_values - restored.ravel()
+    total = flat - restored.ravel()
+    breakdown = ErrorBreakdown(
+        count,
+        float(np.sum(clipping**2)),
+        float(np.sum(rounding**2)),
+        float(2 * np.sum(clipping * rounding)),
+        float(np.sum(total**2)),
+        int(np.count_nonzero(flat != clipped_values)),
+    )
+    return QuantResult(bits, float(thresholds.mean()), float(scales.mean()),
+                       codes, restored, breakdown), scales
 
 
 def quantize_groupwise(
@@ -299,18 +341,11 @@ def quantize_groupwise(
     bits: int,
     group_size: int = 128,
 ) -> tuple[QuantResult, Any]:
-    """Quantize a tensor in contiguous symmetric MinMax groups of ``group_size`` in float64.
-
-    Args:
-        values: Input NumPy array or PyTorch tensor.
-        bits: Target integer bit-width (e.g. 4 or 8).
-        group_size: Number of contiguous elements per quantization scale group.
-
-    Returns:
-        Tuple ``(QuantResult, group_scales)``.
-    """
+    """Quantize a tensor with one symmetric MinMax scale per contiguous group."""
     from src.ops import is_torch_tensor
 
+    if group_size < 1:
+        raise ValueError("Group size must be positive")
     if is_torch_tensor(values):
-        return quantize_groupwise_torch(values, bits=bits, group_size=group_size)
-    return quantize_groupwise_numpy(values, bits=bits, group_size=group_size)
+        return quantize_groupwise_torch(values, bits, group_size)
+    return quantize_groupwise_numpy(values, bits, group_size)
