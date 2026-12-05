@@ -1,7 +1,0 @@
-{
-  "bits": [4, 8],
-  "bins": 128,
-  "lambdas": [0.5, 1, 2, 5, 10],
-  "percentiles": [90, 95, 97, 99, 99.5, 99.9, 100],
-  "outlier_multiplier": 10
-}

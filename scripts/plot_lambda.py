@@ -7,6 +7,10 @@ import matplotlib.pyplot as plt
 
 def main():
     output = Path(__file__).resolve().parents[1] / "results" / "tv3"
+    plot(output)
+
+
+def plot(output):
     with (output / "lambda_sweep.csv").open() as stream:
         rows = [row for row in csv.DictReader(stream)
                 if (row["case"], row["bits"], row["method"]) == ("original", "4", "percentile")]

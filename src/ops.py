@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, Sequence, runtime_checkable
 
 import numpy as np
 
@@ -53,6 +53,10 @@ class ArrayOps(Protocol):
         """Map integer codes back to float64 reconstructed values."""
         ...
 
+    def abs_quantiles(self, values: Any, probs: Sequence[float]) -> tuple[float, ...]:
+        """Compute quantiles of ``|values|`` at probabilities ``probs``."""
+        ...
+
     def abs_histogram(
         self,
         values: Any,
@@ -70,6 +74,14 @@ class ArrayOps(Protocol):
         threshold: float,
     ) -> tuple[int, float, float, float, float, int]:
         """Return ``(n, sum_clip, sum_round, sum_cross, sum_total, clipped_count)``."""
+        ...
+
+    def pack_int4(self, codes: Any) -> Any:
+        """Pack signed INT4 codes in ``[-7, 7]`` into ``uint8`` bytes (2 per byte)."""
+        ...
+
+    def unpack_int4(self, packed: Any, shape: tuple[int, ...]) -> Any:
+        """Unpack ``uint8`` packed INT4 bytes back to ``int8`` codes of ``shape``."""
         ...
 
 
@@ -149,6 +161,22 @@ class NumpyOps:
         """
         return np.asarray(codes, dtype=np.float64) * float(scale)
 
+    def abs_quantiles(self, values: Any, probs: Sequence[float]) -> tuple[float, ...]:
+        """Compute linear-interpolated quantiles of ``|values|``.
+
+        Args:
+            values: Numeric array.
+            probs: Sequence of probabilities in ``[0, 1]``.
+
+        Returns:
+            Tuple of float64 quantile thresholds.
+        """
+        abs_arr = np.abs(np.asarray(values, dtype=np.float64).ravel())
+        if abs_arr.size == 0:
+            return tuple(0.0 for _ in probs)
+        qs = np.quantile(abs_arr, list(probs), method="linear")
+        return tuple(float(v) for v in np.atleast_1d(qs))
+
     def abs_histogram(
         self,
         values: Any,
@@ -214,6 +242,42 @@ class NumpyOps:
         sum_total = float(np.sum(e_total * e_total, dtype=np.float64))
         clipped_count = int(np.count_nonzero(np.abs(orig) > float(threshold)))
         return int(orig.size), sum_clip, sum_round, sum_cross, sum_total, clipped_count
+
+    def pack_int4(self, codes: Any) -> np.ndarray:
+        """Pack signed INT4 codes in ``[-7, 7]`` into ``uint8`` bytes (2 codes/byte).
+
+        Args:
+            codes: Integer array with values in ``[-7, 7]``.
+
+        Returns:
+            1D ``uint8`` array of length ``ceil(n / 2)``.
+        """
+        flat = np.asarray(codes, dtype=np.int8).ravel()
+        if np.any((flat < -7) | (flat > 7)):
+            raise ValueError("INT4 codes must lie in [-7, 7].")
+        if flat.size % 2 == 1:
+            flat = np.concatenate([flat, np.zeros(1, dtype=np.int8)])
+        unsigned = (flat.astype(np.int16) + 8).astype(np.uint8)
+        lo = unsigned[0::2] & np.uint8(0x0F)
+        hi = (unsigned[1::2] & np.uint8(0x0F)) << np.uint8(4)
+        return (lo | hi).astype(np.uint8)
+
+    def unpack_int4(self, packed: Any, shape: tuple[int, ...]) -> np.ndarray:
+        """Unpack ``uint8`` INT4 payload back to signed ``int8`` codes of ``shape``.
+
+        Args:
+            packed: 1D ``uint8`` array produced by ``pack_int4``.
+            shape: Target tensor shape.
+
+        Returns:
+            Signed ``int8`` array of shape ``shape`` with values in ``[-7, 7]``.
+        """
+        raw = np.asarray(packed, dtype=np.uint8).ravel()
+        n = int(math.prod(shape))
+        out = np.empty(raw.size * 2, dtype=np.int8)
+        out[0::2] = (raw & np.uint8(0x0F)).astype(np.int8) - np.int8(8)
+        out[1::2] = ((raw >> np.uint8(4)) & np.uint8(0x0F)).astype(np.int8) - np.int8(8)
+        return out[:n].reshape(shape)
 
 
 class TorchOps:
@@ -295,6 +359,33 @@ class TorchOps:
 
         return codes.to(dtype=torch.float64) * float(scale)
 
+    def abs_quantiles(self, values: Any, probs: Sequence[float]) -> tuple[float, ...]:
+        """Compute exact linear-interpolated quantiles of ``|values|`` in PyTorch.
+
+        Args:
+            values: Input ``torch.Tensor``.
+            probs: Sequence of probabilities in ``[0, 1]``.
+
+        Returns:
+            Tuple of float64 quantile thresholds.
+        """
+        import torch
+
+        abs_t = torch.abs(values.detach().to(dtype=torch.float64).reshape(-1))
+        n = int(abs_t.numel())
+        if n == 0:
+            return tuple(0.0 for _ in probs)
+        sorted_t, _ = torch.sort(abs_t)
+        results: list[float] = []
+        for p in probs:
+            pos = float(p) * (n - 1)
+            lo = int(math.floor(pos))
+            hi = int(math.ceil(pos))
+            frac = pos - lo
+            val = float(sorted_t[lo].item()) * (1.0 - frac) + float(sorted_t[hi].item()) * frac
+            results.append(val)
+        return tuple(results)
+
     def abs_histogram(
         self,
         values: Any,
@@ -364,6 +455,45 @@ class TorchOps:
         sum_total = float((e_total * e_total).sum().item())
         clipped_count = int((torch.abs(orig) > float(threshold)).sum().item())
         return int(orig.numel()), sum_clip, sum_round, sum_cross, sum_total, clipped_count
+
+    def pack_int4(self, codes: Any) -> Any:
+        """Pack signed INT4 PyTorch codes in ``[-7, 7]`` into ``uint8`` bytes on-device.
+
+        Args:
+            codes: Integer ``torch.Tensor`` with values in ``[-7, 7]``.
+
+        Returns:
+            1D ``torch.uint8`` tensor on the same device as ``codes``.
+        """
+        import torch
+
+        flat = codes.detach().to(dtype=torch.int8).reshape(-1)
+        if flat.numel() % 2 == 1:
+            pad = torch.zeros(1, dtype=torch.int8, device=flat.device)
+            flat = torch.cat([flat, pad], dim=0)
+        unsigned = (flat.to(dtype=torch.int16) + 8).to(dtype=torch.uint8)
+        lo = unsigned[0::2] & 0x0F
+        hi = (unsigned[1::2] & 0x0F) << 4
+        return (lo | hi).to(dtype=torch.uint8)
+
+    def unpack_int4(self, packed: Any, shape: tuple[int, ...]) -> Any:
+        """Unpack ``uint8`` INT4 PyTorch tensor back to ``int8`` codes on-device.
+
+        Args:
+            packed: 1D ``torch.uint8`` tensor.
+            shape: Target tensor shape.
+
+        Returns:
+            Signed ``torch.int8`` tensor of shape ``shape``.
+        """
+        import torch
+
+        raw = packed.detach().to(dtype=torch.uint8).reshape(-1)
+        n = int(math.prod(shape))
+        out = torch.empty(raw.numel() * 2, dtype=torch.int8, device=raw.device)
+        out[0::2] = (raw & 0x0F).to(dtype=torch.int8) - 8
+        out[1::2] = ((raw >> 4) & 0x0F).to(dtype=torch.int8) - 8
+        return out[:n].reshape(shape)
 
 
 NUMPY_OPS = NumpyOps()

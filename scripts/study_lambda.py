@@ -1,6 +1,5 @@
 """Run from the repository root with python -m scripts.study_lambda."""
 import csv
-import json
 from pathlib import Path
 
 import numpy as np
@@ -36,16 +35,21 @@ def measurements(values, design):
 
 
 def main():
-    root = Path(__file__).resolve().parents[1]
-    data = root / "data" / "tv3"
-    design = json.loads((data / "design.json").read_text(encoding="utf-8-sig"))
-    rows = list(measurements(np.load(data / "weights.npy").astype(np.float64), design))
-    output = root / "results" / "tv3"
+    from src.config import Config
+    config = Config.load(Path(__file__).resolve().parents[1] / "config.yaml")
+    run(config)
+
+
+def run(config):
+    data = config.path("fixture")
+    rows = list(measurements(np.load(data / "weights.npy").astype(np.float64), config["fixture_study"]))
+    output = config.path("results") / "tv3"
     output.mkdir(parents=True, exist_ok=True)
     with (output / "lambda_sweep.csv").open("w", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=rows[0])
         writer.writeheader()
         writer.writerows(rows)
+    return rows
 
 
 if __name__ == "__main__":
