@@ -39,7 +39,7 @@ Get-Content .\results\ket_qua.csv -TotalCount 5
 Get-ChildItem .\results\tv3
 ```
 
-Pipeline dùng dữ liệu có sẵn trong repo, chạy khoảng 35–40 giây trên máy phát triển Windows. Kết quả ở [`results/ket_qua.csv`](results/ket_qua.csv) và [`results/tv3/`](results/tv3). Nếu chỉ cần tái lập phần CPU, có thể dừng ở đây.
+Pipeline dùng dữ liệu có sẵn trong repo, có phép đo lại thời gian theo cấu hình và máy sử dụng. Kết quả ở [`results/ket_qua.csv`](results/ket_qua.csv) và [`results/tv3/`](results/tv3). Nếu chỉ cần tái lập phần CPU, có thể dừng ở đây.
 
 ### 3. Đăng nhập Modal và chuẩn bị dữ liệu
 
@@ -112,5 +112,25 @@ if ($LASTEXITCODE -ne 0) { throw 'Chạy tiếp trên Modal thất bại.' }
 
 * Dòng fixture của TV3 đo **MSE trên trọng số**. Dòng WikiText có chữ archived tổng hợp 11 cấu hình đã lưu và đã kiểm SHA-256. Với dữ liệu cũ, elapsed time gồm cả công việc của evaluator; variant_bytes chỉ phản ánh tệp biến thể đã ghi. Baseline FP32 thiếu số byte trong snapshot cũ. Các cột trống biểu thị chưa có phép đo tương ứng.
 * Lượt Modal mới ghi thời gian forward riêng và dung lượng toàn bộ trọng số bằng byte của tệp thực. INT4 gồm tệp biến thể và phần trọng số chưa lượng tử hóa. Suy luận dùng trọng số đã giải lượng tử sang FP32. Các file trọng số tạm nằm trong worker; JSON chứa kích thước đã đo.
-* [Phân công](report/phan_cong.md) ghi các phần đang chờ người phụ trách. CPU mặc định tái lập TV3 và đọc kết quả lưu của các cấu hình khác. Việc chạy mới toàn bộ bốn chiến lược phụ thuộc phần triển khai MinMax, ACIQ và Group128. Các hàm tương ứng còn TODO trong src/strategies.py và src/quantize.py.
+* [Phân công](report/phan_cong.md) ghi các phần đang chờ người phụ trách. CPU chạy đủ bốn chiến lược trên fixture và sinh lại kết quả cấp mô hình từ snapshot đã lưu. Ma trận GPU có lệnh riêng bên dưới.
 * [Chuẩn bị bảo vệ TV3](report/bao_ve_tv3.md) và [nguồn dữ liệu](data/SOURCE_AND_LICENSE.md).
+
+## Chạy ma trận bốn chiến lược trên Modal
+
+Từ checkout đã cài CPU và Modal trong PowerShell, dùng một run ID mới. Ma trận chạy bốn chiến lược ở INT4 và INT8, FP16 lưu trữ, cùng một tham chiếu FP32. Pilot giới hạn cửa sổ đánh giá. Chạy full sau khi pilot thành công.
+
+```powershell
+$python = '.\.venv\Scripts\python.exe'
+$runId = 'a3-matrix-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+& $python -m modal run 'scripts/run_modal.py::main' --run-id $runId --stage prepare
+if ($LASTEXITCODE -ne 0) { throw 'Chuẩn bị Modal thất bại.' }
+& $python -m modal run 'scripts/run_modal.py::matrix' --run-id $runId --stage pilot
+if ($LASTEXITCODE -ne 0) { throw 'Pilot thất bại.' }
+& $python -m modal run 'scripts/run_modal.py::matrix' --run-id $runId --stage full
+if ($LASTEXITCODE -ne 0) { throw 'Lượt đầy đủ thất bại.' }
+& $python scripts/run_all.py --config config.yaml
+if ($LASTEXITCODE -ne 0) { throw 'Sinh báo cáo thất bại.' }
+Get-Content ".\results\matrix\$runId\full\format_comparison.csv"
+```
+
+Snapshot ma trận nằm trong `data/saved_runs/matrix/<run-id>/<stage>/`. Cặp lambda đã xác minh vẫn được đọc riêng. Báo cáo nguồn ở [report/bao_cao.md](report/bao_cao.md).

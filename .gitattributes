@@ -1,1 +1,2 @@
 data/saved_runs/qwen1p7b-b2/snapshot/*.json -text
+data/saved_runs/lambda_pair/**/*.json -text

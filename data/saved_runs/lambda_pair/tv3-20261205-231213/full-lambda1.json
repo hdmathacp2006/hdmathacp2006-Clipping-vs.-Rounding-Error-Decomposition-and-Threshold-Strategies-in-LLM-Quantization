@@ -1,0 +1,911 @@
+{
+  "assets": {
+    "dataset_parquet": "dataset/wikitext-2-raw-v1/test-00000-of-00001.parquet",
+    "dataset_repo": "Salesforce/wikitext",
+    "dataset_revision": "b08601e04326c79dfdd32d625aee71d232d685c3",
+    "dataset_sha256": "5f1bea067869d04849c0f975a2b29c4ff47d867f484f5010ea5e861eab246d91",
+    "model_repo": "Qwen/Qwen3-1.7B-Base",
+    "model_revision": "ea980cb0a6c2ae4b936e82123acc929f1cec04c1"
+  },
+  "base_fingerprint": "4eda126ab8b3aeabe829a60906cabc6f147fd61594189deac8def3deb9631117",
+  "bins": 2048,
+  "bits": 4,
+  "checkout_commit": "a093059414da6ffc822e56c47fd84dd8170af770",
+  "cuda": "13.2",
+  "elapsed_gpu_function_s": 258.52256281300004,
+  "evaluation": {
+    "clip_weighted_hist_int4": {
+      "delta_ppl": 261.80550909821477,
+      "doc_stats": [
+        {
+          "doc_index": 0,
+          "nll": 8012.1417424996325,
+          "tokens": 1382
+        },
+        {
+          "doc_index": 1,
+          "nll": 31885.534487823956,
+          "tokens": 5462
+        },
+        {
+          "doc_index": 2,
+          "nll": 17284.370356206113,
+          "tokens": 3012
+        },
+        {
+          "doc_index": 3,
+          "nll": 50420.46674953849,
+          "tokens": 9481
+        },
+        {
+          "doc_index": 4,
+          "nll": 13979.577169820113,
+          "tokens": 2562
+        },
+        {
+          "doc_index": 5,
+          "nll": 16625.058916802052,
+          "tokens": 2975
+        },
+        {
+          "doc_index": 6,
+          "nll": 68093.96510037384,
+          "tokens": 12443
+        },
+        {
+          "doc_index": 7,
+          "nll": 16784.097547686837,
+          "tokens": 2970
+        },
+        {
+          "doc_index": 8,
+          "nll": 74396.15843775231,
+          "tokens": 13389
+        },
+        {
+          "doc_index": 9,
+          "nll": 11539.544724462088,
+          "tokens": 1987
+        },
+        {
+          "doc_index": 10,
+          "nll": 21432.755274682393,
+          "tokens": 3471
+        },
+        {
+          "doc_index": 11,
+          "nll": 62169.63983033615,
+          "tokens": 10977
+        },
+        {
+          "doc_index": 12,
+          "nll": 6567.00103459938,
+          "tokens": 1205
+        },
+        {
+          "doc_index": 13,
+          "nll": 14998.445974614122,
+          "tokens": 2723
+        },
+        {
+          "doc_index": 14,
+          "nll": 3105.7312493195277,
+          "tokens": 642
+        },
+        {
+          "doc_index": 15,
+          "nll": 11012.08953392371,
+          "tokens": 2246
+        },
+        {
+          "doc_index": 16,
+          "nll": 45188.7329509414,
+          "tokens": 8681
+        },
+        {
+          "doc_index": 17,
+          "nll": 7837.268034521607,
+          "tokens": 1309
+        },
+        {
+          "doc_index": 18,
+          "nll": 28782.158260678872,
+          "tokens": 4540
+        },
+        {
+          "doc_index": 19,
+          "nll": 25963.482022586337,
+          "tokens": 4351
+        },
+        {
+          "doc_index": 20,
+          "nll": 29135.444371000165,
+          "tokens": 5197
+        },
+        {
+          "doc_index": 21,
+          "nll": 7997.336226949468,
+          "tokens": 1617
+        },
+        {
+          "doc_index": 22,
+          "nll": 26783.495667010953,
+          "tokens": 4641
+        },
+        {
+          "doc_index": 23,
+          "nll": 72557.71222456529,
+          "tokens": 13681
+        },
+        {
+          "doc_index": 24,
+          "nll": 17122.06086559951,
+          "tokens": 2933
+        },
+        {
+          "doc_index": 25,
+          "nll": 50001.28265222791,
+          "tokens": 8363
+        },
+        {
+          "doc_index": 26,
+          "nll": 73100.15700058789,
+          "tokens": 13212
+        },
+        {
+          "doc_index": 27,
+          "nll": 7243.729605294997,
+          "tokens": 1489
+        },
+        {
+          "doc_index": 28,
+          "nll": 251.66143906116486,
+          "tokens": 34
+        },
+        {
+          "doc_index": 29,
+          "nll": 1647.3561440529302,
+          "tokens": 283
+        },
+        {
+          "doc_index": 30,
+          "nll": 31519.885695252684,
+          "tokens": 5164
+        },
+        {
+          "doc_index": 31,
+          "nll": 10426.45782409975,
+          "tokens": 1919
+        },
+        {
+          "doc_index": 32,
+          "nll": 37870.6060250953,
+          "tokens": 7277
+        },
+        {
+          "doc_index": 33,
+          "nll": 11005.651709064347,
+          "tokens": 1940
+        },
+        {
+          "doc_index": 34,
+          "nll": 57134.714403155056,
+          "tokens": 10847
+        },
+        {
+          "doc_index": 35,
+          "nll": 46608.45562550344,
+          "tokens": 8656
+        },
+        {
+          "doc_index": 36,
+          "nll": 10390.073818027973,
+          "tokens": 1863
+        },
+        {
+          "doc_index": 37,
+          "nll": 100527.96886083705,
+          "tokens": 16349
+        },
+        {
+          "doc_index": 38,
+          "nll": 27179.410232053495,
+          "tokens": 4906
+        },
+        {
+          "doc_index": 39,
+          "nll": 64673.80731490774,
+          "tokens": 11280
+        },
+        {
+          "doc_index": 40,
+          "nll": 72125.10082101938,
+          "tokens": 12938
+        },
+        {
+          "doc_index": 41,
+          "nll": 17291.270574264345,
+          "tokens": 2943
+        },
+        {
+          "doc_index": 42,
+          "nll": 8073.249551197514,
+          "tokens": 1302
+        },
+        {
+          "doc_index": 43,
+          "nll": 35485.061050948105,
+          "tokens": 6027
+        },
+        {
+          "doc_index": 44,
+          "nll": 14923.602181823031,
+          "tokens": 2743
+        },
+        {
+          "doc_index": 45,
+          "nll": 6971.062804579211,
+          "tokens": 1362
+        },
+        {
+          "doc_index": 46,
+          "nll": 8828.63234252957,
+          "tokens": 1522
+        },
+        {
+          "doc_index": 47,
+          "nll": 46996.40156409668,
+          "tokens": 8620
+        },
+        {
+          "doc_index": 48,
+          "nll": 10027.253588095424,
+          "tokens": 1709
+        },
+        {
+          "doc_index": 49,
+          "nll": 10765.465195622295,
+          "tokens": 1761
+        },
+        {
+          "doc_index": 50,
+          "nll": 18892.52307677458,
+          "tokens": 3423
+        },
+        {
+          "doc_index": 51,
+          "nll": 17884.52366003814,
+          "tokens": 3403
+        },
+        {
+          "doc_index": 52,
+          "nll": 7721.0180579909065,
+          "tokens": 1268
+        },
+        {
+          "doc_index": 53,
+          "nll": 7240.669341903413,
+          "tokens": 1297
+        },
+        {
+          "doc_index": 54,
+          "nll": 7158.18469005276,
+          "tokens": 1188
+        },
+        {
+          "doc_index": 55,
+          "nll": 6171.652231162618,
+          "tokens": 1169
+        },
+        {
+          "doc_index": 56,
+          "nll": 46046.08127540063,
+          "tokens": 8268
+        },
+        {
+          "doc_index": 57,
+          "nll": 3561.9946122639813,
+          "tokens": 622
+        },
+        {
+          "doc_index": 58,
+          "nll": 20176.751908237842,
+          "tokens": 4257
+        },
+        {
+          "doc_index": 59,
+          "nll": 38699.142771892075,
+          "tokens": 6628
+        },
+        {
+          "doc_index": 60,
+          "nll": 28702.50850135926,
+          "tokens": 4909
+        },
+        {
+          "doc_index": 61,
+          "nll": 23959.97249368683,
+          "tokens": 4058
+        }
+      ],
+      "elapsed_s": 116.48022798299999,
+      "inference_timing": {
+        "batch_size": 1,
+        "seconds": [
+          0.5045463739999718,
+          0.5061610219999579,
+          0.5047780630000034
+        ],
+        "windows": 8
+      },
+      "logits_l2": 79359.41146612726,
+      "logits_relative_l2": 0.427635182862178,
+      "model_weight_bytes": 1949885299,
+      "ppl": 273.3849289018588,
+      "total_nll": 1676957.6093984547,
+      "total_tokens": 298876,
+      "unquantized_weight_bytes": 1245193595,
+      "variant_bytes": 704691704
+    },
+    "fp32_reference": {
+      "doc_stats": [
+        {
+          "doc_index": 0,
+          "nll": 3551.437920565757,
+          "tokens": 1382
+        },
+        {
+          "doc_index": 1,
+          "nll": 14747.811943382261,
+          "tokens": 5462
+        },
+        {
+          "doc_index": 2,
+          "nll": 7145.879331037002,
+          "tokens": 3012
+        },
+        {
+          "doc_index": 3,
+          "nll": 20781.58449223066,
+          "tokens": 9481
+        },
+        {
+          "doc_index": 4,
+          "nll": 6066.537257156546,
+          "tokens": 2562
+        },
+        {
+          "doc_index": 5,
+          "nll": 7188.574992091405,
+          "tokens": 2975
+        },
+        {
+          "doc_index": 6,
+          "nll": 32623.62267444673,
+          "tokens": 12443
+        },
+        {
+          "doc_index": 7,
+          "nll": 7172.120482799526,
+          "tokens": 2970
+        },
+        {
+          "doc_index": 8,
+          "nll": 32815.18200203148,
+          "tokens": 13389
+        },
+        {
+          "doc_index": 9,
+          "nll": 5660.0715530381785,
+          "tokens": 1987
+        },
+        {
+          "doc_index": 10,
+          "nll": 9802.787474376488,
+          "tokens": 3471
+        },
+        {
+          "doc_index": 11,
+          "nll": 23850.394326739442,
+          "tokens": 10977
+        },
+        {
+          "doc_index": 12,
+          "nll": 2782.478536884417,
+          "tokens": 1205
+        },
+        {
+          "doc_index": 13,
+          "nll": 6697.057178466544,
+          "tokens": 2723
+        },
+        {
+          "doc_index": 14,
+          "nll": 1174.3302817892836,
+          "tokens": 642
+        },
+        {
+          "doc_index": 15,
+          "nll": 3905.161038904629,
+          "tokens": 2246
+        },
+        {
+          "doc_index": 16,
+          "nll": 17211.114013538958,
+          "tokens": 8681
+        },
+        {
+          "doc_index": 17,
+          "nll": 3565.0297790466648,
+          "tokens": 1309
+        },
+        {
+          "doc_index": 18,
+          "nll": 13762.926044772925,
+          "tokens": 4540
+        },
+        {
+          "doc_index": 19,
+          "nll": 11623.31791010051,
+          "tokens": 4351
+        },
+        {
+          "doc_index": 20,
+          "nll": 14250.485782271835,
+          "tokens": 5197
+        },
+        {
+          "doc_index": 21,
+          "nll": 3569.7782495047068,
+          "tokens": 1617
+        },
+        {
+          "doc_index": 22,
+          "nll": 11376.02758813199,
+          "tokens": 4641
+        },
+        {
+          "doc_index": 23,
+          "nll": 29524.015320493734,
+          "tokens": 13681
+        },
+        {
+          "doc_index": 24,
+          "nll": 6404.076286828636,
+          "tokens": 2933
+        },
+        {
+          "doc_index": 25,
+          "nll": 22576.280067299755,
+          "tokens": 8363
+        },
+        {
+          "doc_index": 26,
+          "nll": 29520.707636670682,
+          "tokens": 13212
+        },
+        {
+          "doc_index": 27,
+          "nll": 3418.05378959261,
+          "tokens": 1489
+        },
+        {
+          "doc_index": 28,
+          "nll": 154.76592771383002,
+          "tokens": 34
+        },
+        {
+          "doc_index": 29,
+          "nll": 780.3754535835469,
+          "tokens": 283
+        },
+        {
+          "doc_index": 30,
+          "nll": 14320.354881145637,
+          "tokens": 5164
+        },
+        {
+          "doc_index": 31,
+          "nll": 4238.973578929852,
+          "tokens": 1919
+        },
+        {
+          "doc_index": 32,
+          "nll": 17237.95283012758,
+          "tokens": 7277
+        },
+        {
+          "doc_index": 33,
+          "nll": 5121.578653624958,
+          "tokens": 1940
+        },
+        {
+          "doc_index": 34,
+          "nll": 26413.19402997291,
+          "tokens": 10847
+        },
+        {
+          "doc_index": 35,
+          "nll": 20048.335127585822,
+          "tokens": 8656
+        },
+        {
+          "doc_index": 36,
+          "nll": 4633.406429310047,
+          "tokens": 1863
+        },
+        {
+          "doc_index": 37,
+          "nll": 47665.95186828056,
+          "tokens": 16349
+        },
+        {
+          "doc_index": 38,
+          "nll": 12248.430363712425,
+          "tokens": 4906
+        },
+        {
+          "doc_index": 39,
+          "nll": 27247.733753697175,
+          "tokens": 11280
+        },
+        {
+          "doc_index": 40,
+          "nll": 30526.412049421728,
+          "tokens": 12938
+        },
+        {
+          "doc_index": 41,
+          "nll": 6762.134295847434,
+          "tokens": 2943
+        },
+        {
+          "doc_index": 42,
+          "nll": 3966.7212805480012,
+          "tokens": 1302
+        },
+        {
+          "doc_index": 43,
+          "nll": 15990.866993329344,
+          "tokens": 6027
+        },
+        {
+          "doc_index": 44,
+          "nll": 6727.864349277603,
+          "tokens": 2743
+        },
+        {
+          "doc_index": 45,
+          "nll": 3158.2464900584164,
+          "tokens": 1362
+        },
+        {
+          "doc_index": 46,
+          "nll": 4244.533750914517,
+          "tokens": 1522
+        },
+        {
+          "doc_index": 47,
+          "nll": 19820.40241540101,
+          "tokens": 8620
+        },
+        {
+          "doc_index": 48,
+          "nll": 3923.124311443764,
+          "tokens": 1709
+        },
+        {
+          "doc_index": 49,
+          "nll": 5100.985849404497,
+          "tokens": 1761
+        },
+        {
+          "doc_index": 50,
+          "nll": 8253.35614650969,
+          "tokens": 3423
+        },
+        {
+          "doc_index": 51,
+          "nll": 8080.712972239769,
+          "tokens": 3403
+        },
+        {
+          "doc_index": 52,
+          "nll": 3109.0177929289857,
+          "tokens": 1268
+        },
+        {
+          "doc_index": 53,
+          "nll": 2849.493926855266,
+          "tokens": 1297
+        },
+        {
+          "doc_index": 54,
+          "nll": 3376.0512362545232,
+          "tokens": 1188
+        },
+        {
+          "doc_index": 55,
+          "nll": 2712.9410495123557,
+          "tokens": 1169
+        },
+        {
+          "doc_index": 56,
+          "nll": 20668.74123855003,
+          "tokens": 8268
+        },
+        {
+          "doc_index": 57,
+          "nll": 1595.5781822120334,
+          "tokens": 622
+        },
+        {
+          "doc_index": 58,
+          "nll": 7741.0401344246475,
+          "tokens": 4257
+        },
+        {
+          "doc_index": 59,
+          "nll": 17673.020048945444,
+          "tokens": 6628
+        },
+        {
+          "doc_index": 60,
+          "nll": 11844.996979736003,
+          "tokens": 4909
+        },
+        {
+          "doc_index": 61,
+          "nll": 11011.738118363597,
+          "tokens": 4058
+        }
+      ],
+      "elapsed_s": 116.952650716,
+      "inference_timing": {
+        "batch_size": 1,
+        "seconds": [
+          0.5045126529999777,
+          0.5042645919999984,
+          0.5059800660000064
+        ],
+        "windows": 8
+      },
+      "logits_l2": 0.0,
+      "logits_relative_l2": 0.0,
+      "model_weight_bytes": 6882415323,
+      "ppl": 11.579419803644045,
+      "total_nll": 732015.8764640563,
+      "total_tokens": 298876,
+      "windows_sha256": "30650671ba70d3f808c1eb3d965cc3b19e46cc0125ed72748253724f92c952e4"
+    }
+  },
+  "fingerprint": "82beab771a40a4c25c85a45a96d83188a3f4495dfc36a4ffdb7fe422bd4fc9df",
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "launcher_sha256": "f760e6debe061dcde374c8587f0ad0d84023a9494406fac3cbc1f0b91a9cbc02",
+  "packages": {
+    "numpy": "2.5.4",
+    "safetensors": "0.8.0",
+    "torch": "2.15.0",
+    "transformers": "4.57.6"
+  },
+  "pilot": false,
+  "run_id": "tv3-20261205-231213",
+  "source_sha256": "90fe90ddcd684b24baa0fdc85cd9ec5108bd5b6a54cddb885e0abfe7b8d4d418",
+  "sweep": {
+    "clip_weighted_hist_int4": {
+      "bits": 4,
+      "clip_fraction": 0.010114759916350954,
+      "dominant_source": "round",
+      "elapsed_s": 0.672385636999997,
+      "granularity": "per_tensor",
+      "group_size": null,
+      "identity_residual": 1.3552527156068805e-20,
+      "method": "clip_weighted_hist",
+      "mse_clip": 7.303605710049784e-06,
+      "mse_cross": -6.280032457565536e-23,
+      "mse_round": 1.6419643938840902e-05,
+      "mse_total": 2.37232496488907e-05,
+      "n": 1409286144,
+      "peak_rss_bytes": 7163932672,
+      "thresholds": {
+        "model.layers.0.mlp.down_proj.weight": 0.08860588073730469,
+        "model.layers.0.mlp.gate_proj.weight": 0.10828399658203125,
+        "model.layers.0.mlp.up_proj.weight": 0.08145618438720703,
+        "model.layers.0.self_attn.k_proj.weight": 0.10522270202636719,
+        "model.layers.0.self_attn.o_proj.weight": 0.1072540283203125,
+        "model.layers.0.self_attn.q_proj.weight": 0.10241317749023438,
+        "model.layers.0.self_attn.v_proj.weight": 0.08832693099975586,
+        "model.layers.1.mlp.down_proj.weight": 0.08321952819824219,
+        "model.layers.1.mlp.gate_proj.weight": 0.1215362548828125,
+        "model.layers.1.mlp.up_proj.weight": 0.08153152465820312,
+        "model.layers.1.self_attn.k_proj.weight": 0.10240554809570312,
+        "model.layers.1.self_attn.o_proj.weight": 0.09078025817871094,
+        "model.layers.1.self_attn.q_proj.weight": 0.108306884765625,
+        "model.layers.1.self_attn.v_proj.weight": 0.09073257446289062,
+        "model.layers.10.mlp.down_proj.weight": 0.09144973754882812,
+        "model.layers.10.mlp.gate_proj.weight": 0.11033248901367188,
+        "model.layers.10.mlp.up_proj.weight": 0.09313011169433594,
+        "model.layers.10.self_attn.k_proj.weight": 0.096160888671875,
+        "model.layers.10.self_attn.o_proj.weight": 0.09173583984375,
+        "model.layers.10.self_attn.q_proj.weight": 0.10643482208251953,
+        "model.layers.10.self_attn.v_proj.weight": 0.09081506729125977,
+        "model.layers.11.mlp.down_proj.weight": 0.0930023193359375,
+        "model.layers.11.mlp.gate_proj.weight": 0.1013641357421875,
+        "model.layers.11.mlp.up_proj.weight": 0.09465980529785156,
+        "model.layers.11.self_attn.k_proj.weight": 0.10394287109375,
+        "model.layers.11.self_attn.o_proj.weight": 0.1101837158203125,
+        "model.layers.11.self_attn.q_proj.weight": 0.1318359375,
+        "model.layers.11.self_attn.v_proj.weight": 0.09120464324951172,
+        "model.layers.12.mlp.down_proj.weight": 0.09367942810058594,
+        "model.layers.12.mlp.gate_proj.weight": 0.09894561767578125,
+        "model.layers.12.mlp.up_proj.weight": 0.09501457214355469,
+        "model.layers.12.self_attn.k_proj.weight": 0.0995635986328125,
+        "model.layers.12.self_attn.o_proj.weight": 0.08444595336914062,
+        "model.layers.12.self_attn.q_proj.weight": 0.11570453643798828,
+        "model.layers.12.self_attn.v_proj.weight": 0.08923625946044922,
+        "model.layers.13.mlp.down_proj.weight": 0.0913238525390625,
+        "model.layers.13.mlp.gate_proj.weight": 0.09810638427734375,
+        "model.layers.13.mlp.up_proj.weight": 0.0926971435546875,
+        "model.layers.13.self_attn.k_proj.weight": 0.09371757507324219,
+        "model.layers.13.self_attn.o_proj.weight": 0.08134174346923828,
+        "model.layers.13.self_attn.q_proj.weight": 0.1278095245361328,
+        "model.layers.13.self_attn.v_proj.weight": 0.08786916732788086,
+        "model.layers.14.mlp.down_proj.weight": 0.0912017822265625,
+        "model.layers.14.mlp.gate_proj.weight": 0.09516525268554688,
+        "model.layers.14.mlp.up_proj.weight": 0.09028053283691406,
+        "model.layers.14.self_attn.k_proj.weight": 0.09844207763671875,
+        "model.layers.14.self_attn.o_proj.weight": 0.08193778991699219,
+        "model.layers.14.self_attn.q_proj.weight": 0.1200103759765625,
+        "model.layers.14.self_attn.v_proj.weight": 0.08638858795166016,
+        "model.layers.15.mlp.down_proj.weight": 0.09071159362792969,
+        "model.layers.15.mlp.gate_proj.weight": 0.09661102294921875,
+        "model.layers.15.mlp.up_proj.weight": 0.093170166015625,
+        "model.layers.15.self_attn.k_proj.weight": 0.08885955810546875,
+        "model.layers.15.self_attn.o_proj.weight": 0.084930419921875,
+        "model.layers.15.self_attn.q_proj.weight": 0.12489509582519531,
+        "model.layers.15.self_attn.v_proj.weight": 0.09080982208251953,
+        "model.layers.16.mlp.down_proj.weight": 0.0947265625,
+        "model.layers.16.mlp.gate_proj.weight": 0.09501457214355469,
+        "model.layers.16.mlp.up_proj.weight": 0.09662628173828125,
+        "model.layers.16.self_attn.k_proj.weight": 0.1062469482421875,
+        "model.layers.16.self_attn.o_proj.weight": 0.08740234375,
+        "model.layers.16.self_attn.q_proj.weight": 0.1454143524169922,
+        "model.layers.16.self_attn.v_proj.weight": 0.08878898620605469,
+        "model.layers.17.mlp.down_proj.weight": 0.09325790405273438,
+        "model.layers.17.mlp.gate_proj.weight": 0.09462738037109375,
+        "model.layers.17.mlp.up_proj.weight": 0.09902572631835938,
+        "model.layers.17.self_attn.k_proj.weight": 0.08980751037597656,
+        "model.layers.17.self_attn.o_proj.weight": 0.08932113647460938,
+        "model.layers.17.self_attn.q_proj.weight": 0.12689781188964844,
+        "model.layers.17.self_attn.v_proj.weight": 0.0942230224609375,
+        "model.layers.18.mlp.down_proj.weight": 0.09558868408203125,
+        "model.layers.18.mlp.gate_proj.weight": 0.09613037109375,
+        "model.layers.18.mlp.up_proj.weight": 0.099578857421875,
+        "model.layers.18.self_attn.k_proj.weight": 0.09156417846679688,
+        "model.layers.18.self_attn.o_proj.weight": 0.080413818359375,
+        "model.layers.18.self_attn.q_proj.weight": 0.13468360900878906,
+        "model.layers.18.self_attn.v_proj.weight": 0.08629035949707031,
+        "model.layers.19.mlp.down_proj.weight": 0.09942626953125,
+        "model.layers.19.mlp.gate_proj.weight": 0.0990753173828125,
+        "model.layers.19.mlp.up_proj.weight": 0.1022186279296875,
+        "model.layers.19.self_attn.k_proj.weight": 0.0911407470703125,
+        "model.layers.19.self_attn.o_proj.weight": 0.08383941650390625,
+        "model.layers.19.self_attn.q_proj.weight": 0.14745330810546875,
+        "model.layers.19.self_attn.v_proj.weight": 0.0942230224609375,
+        "model.layers.2.mlp.down_proj.weight": 0.08251190185546875,
+        "model.layers.2.mlp.gate_proj.weight": 0.123046875,
+        "model.layers.2.mlp.up_proj.weight": 0.0789642333984375,
+        "model.layers.2.self_attn.k_proj.weight": 0.10056495666503906,
+        "model.layers.2.self_attn.o_proj.weight": 0.09267807006835938,
+        "model.layers.2.self_attn.q_proj.weight": 0.108856201171875,
+        "model.layers.2.self_attn.v_proj.weight": 0.093658447265625,
+        "model.layers.20.mlp.down_proj.weight": 0.10097885131835938,
+        "model.layers.20.mlp.gate_proj.weight": 0.09949493408203125,
+        "model.layers.20.mlp.up_proj.weight": 0.10288238525390625,
+        "model.layers.20.self_attn.k_proj.weight": 0.09562969207763672,
+        "model.layers.20.self_attn.o_proj.weight": 0.089752197265625,
+        "model.layers.20.self_attn.q_proj.weight": 0.14731216430664062,
+        "model.layers.20.self_attn.v_proj.weight": 0.0986175537109375,
+        "model.layers.21.mlp.down_proj.weight": 0.10046958923339844,
+        "model.layers.21.mlp.gate_proj.weight": 0.09765625,
+        "model.layers.21.mlp.up_proj.weight": 0.10302734375,
+        "model.layers.21.self_attn.k_proj.weight": 0.09870529174804688,
+        "model.layers.21.self_attn.o_proj.weight": 0.09656906127929688,
+        "model.layers.21.self_attn.q_proj.weight": 0.139617919921875,
+        "model.layers.21.self_attn.v_proj.weight": 0.11565208435058594,
+        "model.layers.22.mlp.down_proj.weight": 0.101043701171875,
+        "model.layers.22.mlp.gate_proj.weight": 0.09649658203125,
+        "model.layers.22.mlp.up_proj.weight": 0.1015472412109375,
+        "model.layers.22.self_attn.k_proj.weight": 0.09653377532958984,
+        "model.layers.22.self_attn.o_proj.weight": 0.08919906616210938,
+        "model.layers.22.self_attn.q_proj.weight": 0.1327800750732422,
+        "model.layers.22.self_attn.v_proj.weight": 0.1000518798828125,
+        "model.layers.23.mlp.down_proj.weight": 0.10253143310546875,
+        "model.layers.23.mlp.gate_proj.weight": 0.09565544128417969,
+        "model.layers.23.mlp.up_proj.weight": 0.10082817077636719,
+        "model.layers.23.self_attn.k_proj.weight": 0.09365081787109375,
+        "model.layers.23.self_attn.o_proj.weight": 0.08875846862792969,
+        "model.layers.23.self_attn.q_proj.weight": 0.12102508544921875,
+        "model.layers.23.self_attn.v_proj.weight": 0.0985260009765625,
+        "model.layers.24.mlp.down_proj.weight": 0.10286712646484375,
+        "model.layers.24.mlp.gate_proj.weight": 0.09399986267089844,
+        "model.layers.24.mlp.up_proj.weight": 0.1009368896484375,
+        "model.layers.24.self_attn.k_proj.weight": 0.09752750396728516,
+        "model.layers.24.self_attn.o_proj.weight": 0.08878803253173828,
+        "model.layers.24.self_attn.q_proj.weight": 0.131805419921875,
+        "model.layers.24.self_attn.v_proj.weight": 0.095672607421875,
+        "model.layers.25.mlp.down_proj.weight": 0.10120010375976562,
+        "model.layers.25.mlp.gate_proj.weight": 0.0931854248046875,
+        "model.layers.25.mlp.up_proj.weight": 0.10131454467773438,
+        "model.layers.25.self_attn.k_proj.weight": 0.09177398681640625,
+        "model.layers.25.self_attn.o_proj.weight": 0.09411334991455078,
+        "model.layers.25.self_attn.q_proj.weight": 0.12348175048828125,
+        "model.layers.25.self_attn.v_proj.weight": 0.10542869567871094,
+        "model.layers.26.mlp.down_proj.weight": 0.09992599487304688,
+        "model.layers.26.mlp.gate_proj.weight": 0.09259414672851562,
+        "model.layers.26.mlp.up_proj.weight": 0.10146331787109375,
+        "model.layers.26.self_attn.k_proj.weight": 0.0882863998413086,
+        "model.layers.26.self_attn.o_proj.weight": 0.10498046875,
+        "model.layers.26.self_attn.q_proj.weight": 0.1307964324951172,
+        "model.layers.26.self_attn.v_proj.weight": 0.10145092010498047,
+        "model.layers.27.mlp.down_proj.weight": 0.095947265625,
+        "model.layers.27.mlp.gate_proj.weight": 0.10032272338867188,
+        "model.layers.27.mlp.up_proj.weight": 0.10166168212890625,
+        "model.layers.27.self_attn.k_proj.weight": 0.09283447265625,
+        "model.layers.27.self_attn.o_proj.weight": 0.09264945983886719,
+        "model.layers.27.self_attn.q_proj.weight": 0.10730552673339844,
+        "model.layers.27.self_attn.v_proj.weight": 0.09760475158691406,
+        "model.layers.3.mlp.down_proj.weight": 0.080413818359375,
+        "model.layers.3.mlp.gate_proj.weight": 0.12046241760253906,
+        "model.layers.3.mlp.up_proj.weight": 0.0794219970703125,
+        "model.layers.3.self_attn.k_proj.weight": 0.1066131591796875,
+        "model.layers.3.self_attn.o_proj.weight": 0.09371566772460938,
+        "model.layers.3.self_attn.q_proj.weight": 0.11217498779296875,
+        "model.layers.3.self_attn.v_proj.weight": 0.09862518310546875,
+        "model.layers.4.mlp.down_proj.weight": 0.08095550537109375,
+        "model.layers.4.mlp.gate_proj.weight": 0.11803436279296875,
+        "model.layers.4.mlp.up_proj.weight": 0.0804586410522461,
+        "model.layers.4.self_attn.k_proj.weight": 0.10149765014648438,
+        "model.layers.4.self_attn.o_proj.weight": 0.09273529052734375,
+        "model.layers.4.self_attn.q_proj.weight": 0.10730934143066406,
+        "model.layers.4.self_attn.v_proj.weight": 0.0966787338256836,
+        "model.layers.5.mlp.down_proj.weight": 0.08579254150390625,
+        "model.layers.5.mlp.gate_proj.weight": 0.10785865783691406,
+        "model.layers.5.mlp.up_proj.weight": 0.08542060852050781,
+        "model.layers.5.self_attn.k_proj.weight": 0.09710693359375,
+        "model.layers.5.self_attn.o_proj.weight": 0.10537147521972656,
+        "model.layers.5.self_attn.q_proj.weight": 0.10933494567871094,
+        "model.layers.5.self_attn.v_proj.weight": 0.09908294677734375,
+        "model.layers.6.mlp.down_proj.weight": 0.0863800048828125,
+        "model.layers.6.mlp.gate_proj.weight": 0.1078033447265625,
+        "model.layers.6.mlp.up_proj.weight": 0.08691215515136719,
+        "model.layers.6.self_attn.k_proj.weight": 0.10681915283203125,
+        "model.layers.6.self_attn.o_proj.weight": 0.0912933349609375,
+        "model.layers.6.self_attn.q_proj.weight": 0.12445449829101562,
+        "model.layers.6.self_attn.v_proj.weight": 0.0966653823852539,
+        "model.layers.7.mlp.down_proj.weight": 0.08473777770996094,
+        "model.layers.7.mlp.gate_proj.weight": 0.10984420776367188,
+        "model.layers.7.mlp.up_proj.weight": 0.08589935302734375,
+        "model.layers.7.self_attn.k_proj.weight": 0.09311771392822266,
+        "model.layers.7.self_attn.o_proj.weight": 0.08916091918945312,
+        "model.layers.7.self_attn.q_proj.weight": 0.10347366333007812,
+        "model.layers.7.self_attn.v_proj.weight": 0.0932159423828125,
+        "model.layers.8.mlp.down_proj.weight": 0.0882110595703125,
+        "model.layers.8.mlp.gate_proj.weight": 0.1064300537109375,
+        "model.layers.8.mlp.up_proj.weight": 0.0869140625,
+        "model.layers.8.self_attn.k_proj.weight": 0.10595703125,
+        "model.layers.8.self_attn.o_proj.weight": 0.08587074279785156,
+        "model.layers.8.self_attn.q_proj.weight": 0.11618423461914062,
+        "model.layers.8.self_attn.v_proj.weight": 0.09171867370605469,
+        "model.layers.9.mlp.down_proj.weight": 0.0895843505859375,
+        "model.layers.9.mlp.gate_proj.weight": 0.1069183349609375,
+        "model.layers.9.mlp.up_proj.weight": 0.09061145782470703,
+        "model.layers.9.self_attn.k_proj.weight": 0.10048294067382812,
+        "model.layers.9.self_attn.o_proj.weight": 0.10400390625,
+        "model.layers.9.self_attn.q_proj.weight": 0.11796760559082031,
+        "model.layers.9.self_attn.v_proj.weight": 0.09613990783691406
+      }
+    }
+  },
+  "weight": 1
+}
