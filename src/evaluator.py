@@ -28,6 +28,8 @@ class TokenWindow:
     token_ids: tuple[int, ...]
     scored_start: int
 
+    doc_start: int = 0
+
     def scored_positions(self) -> tuple[int, ...]:
         """Return all token indices scored within this window.
 
@@ -52,6 +54,8 @@ def build_windows(
     Returns:
         Tuple of ``TokenWindow`` instances covering every token at most once.
     """
+    if not 1 <= stride < context:
+        raise ValueError('Require 1 <= stride < context for complete causal scoring')
     windows: list[TokenWindow] = []
     win_idx = 0
     for doc_idx, tokens in enumerate(doc_tokens):
@@ -66,6 +70,7 @@ def build_windows(
                 windows.append(
                     TokenWindow(
                         doc_index=doc_idx,
+                        doc_start=begin,
                         window_index=win_idx,
                         token_ids=tuple(int(t) for t in tokens[begin:end]),
                         scored_start=scored_start,
@@ -91,19 +96,17 @@ def verify_no_duplicate_scored_tokens(
     Raises:
         ValueError: If scored token counts exceed ``doc_length - 1`` or overlap.
     """
-    scored_per_doc: dict[int, int] = {}
+    next_position = [1] * len(doc_lengths)
     for w in windows:
-        if w.scored_start < 1 or w.scored_start >= len(w.token_ids):
-            raise ValueError(f"Invalid scored_start={w.scored_start} in window {w.window_index}.")
-        scored_per_doc[w.doc_index] = scored_per_doc.get(w.doc_index, 0) + (
-            len(w.token_ids) - w.scored_start
-        )
-    for doc_idx, count in scored_per_doc.items():
-        if count > max(0, doc_lengths[doc_idx] - 1):
-            raise ValueError(
-                f"Duplicate token scoring detected in doc {doc_idx}: "
-                f"{count} > {doc_lengths[doc_idx] - 1}."
-            )
+        if not 0 <= w.doc_index < len(doc_lengths) or not 1 <= w.scored_start < len(w.token_ids):
+            raise ValueError("Invalid scoring window")
+        first = w.doc_start + w.scored_start
+        if first != next_position[w.doc_index]:
+            raise ValueError("Duplicate token scoring or gap in document windows")
+        next_position[w.doc_index] = w.doc_start + len(w.token_ids)
+    if next_position != [max(1, n) for n in doc_lengths]:
+        raise ValueError("Missing or excess scored tokens")
+
 
 
 @runtime_checkable

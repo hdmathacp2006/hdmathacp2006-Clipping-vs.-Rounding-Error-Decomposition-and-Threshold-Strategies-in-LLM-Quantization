@@ -1,13 +1,15 @@
 """Experiment orchestration for GPU A100 sweeps, evaluation, and snapshot export."""
 from __future__ import annotations
 
+import hashlib
+import struct
 import time
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from src.checkpoint import Checkpoint, VariantCodec, load_wikitext_articles
 from src.config import Config
-from src.evaluator import ModelEvaluator, QwenModel, ReferenceCache, build_windows
+from src.evaluator import ModelEvaluator, QwenModel, ReferenceCache, build_windows, verify_no_duplicate_scored_tokens
 from src.io import (
     ensure_clean_dir,
     host_peak_rss_bytes,
@@ -211,7 +213,18 @@ class EvaluationStage:
         windows = build_windows(
             doc_tokens, context=int(eval_cfg["context"]), stride=int(eval_cfg["stride"])
         )
-        return windows[: int(eval_cfg["pilot_windows"])] if pilot else windows
+        verify_no_duplicate_scored_tokens(windows, [len(tokens) for tokens in doc_tokens])
+        if not pilot:
+            return windows
+        by_doc = {}
+        for window in windows:
+            by_doc.setdefault(window.doc_index, []).append(window)
+        selected = []
+        for column in range(max((len(group) for group in by_doc.values()), default=0)):
+            selected.extend(group[column] for group in by_doc.values() if column < len(group))
+            if len(selected) >= int(eval_cfg["pilot_windows"]):
+                break
+        return tuple(selected[:int(eval_cfg["pilot_windows"])])
 
     def ensure_variant_file(
         self,
@@ -289,6 +302,12 @@ class EvaluationStage:
         batch_size = int(eval_cfg.get("batch_size", 128))
         windows = self.load_eval_windows(pilot=pilot)
 
+        window_hash = hashlib.sha256()
+        for window in windows:
+            window_hash.update(struct.pack("<4Q", window.doc_index, window.window_index,
+                                           window.scored_start, len(window.token_ids)))
+            window_hash.update(struct.pack(f"<{len(window.token_ids)}I", *window.token_ids))
+
         qwen = QwenModel(self.assets_root / "model", device=device)
         evaluator = ModelEvaluator(
             model=qwen,
@@ -297,6 +316,7 @@ class EvaluationStage:
             logits_positions_per_window=int(eval_cfg["logits_positions_per_window"]),
         )
         ref = evaluator.evaluate(reference=True, label="fp32_ref", batch_size=batch_size)
+        ref["windows_sha256"] = window_hash.hexdigest()
         results: dict[str, Any] = {"fp32_reference": ref}
         print_progress(
             0, len(sweep_summary), "fp32_reference", f"PPL={ref['ppl']:.4f} | {ref['elapsed_s']:.1f}s"
