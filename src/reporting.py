@@ -3,6 +3,25 @@ import numpy as np
 from src.io import read_json, verify_inventory
 
 
+def build_minmax_result_rows(rows):
+    """Map MinMax decomposition to the shared seven-column results table."""
+    return [
+        dict(
+            phuong_an=f'{row["method"]}_int{row["bits"]}',
+            bai_toan=row["regime"],
+            kich_co=row["n"],
+            sai_so=row["mse_total"],
+            thoi_gian_s="",
+            bo_nho_byte="",
+            ghi_chu=(
+                f'owner={row["owner"]}; weight MSE; c={row["threshold"]}; '
+                f'mse_clip={row["mse_clip"]}; mse_round={row["mse_round"]}'
+            ),
+        )
+        for row in rows
+    ]
+
+
 def archived_formats(config):
     directory = config.path("snapshots") / config["analysis"]["archived_run"] / "snapshot"
     manifest = read_json(directory / "manifest.json")

@@ -6,7 +6,7 @@ import numpy as np
 
 from src.io import read_json, sha256_file
 from src.ops import NUMPY_OPS
-from src.quantize import quantize_tensor
+from src.quantize import load_fixture_tensor, quantize_tensor
 from src.strategies import ClipWeightedHistogramMse, ThresholdRequest
 
 
@@ -43,7 +43,8 @@ def main():
     run(config)
 
 
-def run(config):
+def load_verified_fixture(config):
+    """Load the CPU sample after checking its model revision and checksum."""
     data = config.path("fixture")
     fixture = data / "weights.npy"
     metadata = read_json(data / "parent.json")
@@ -51,7 +52,11 @@ def run(config):
         raise ValueError("Fixture belongs to a different model revision")
     if sha256_file(fixture) != metadata["sample_npy_sha256"]:
         raise ValueError("Fixture checksum mismatch")
-    values = np.load(fixture, allow_pickle=False).astype(np.float64)
+    return load_fixture_tensor(data)
+
+
+def run(config):
+    values = load_verified_fixture(config)
     rows = list(measurements(values, config["fixture_study"]))
     output = config.path("results") / "tv3"
     output.mkdir(parents=True, exist_ok=True)

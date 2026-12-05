@@ -1,7 +1,85 @@
+"""CPU studies for threshold selection and statistical uncertainty."""
+
 import math
 from dataclasses import dataclass
-from typing import Sequence
+from typing import Any, Sequence
+
 import numpy as np
+
+from src.config import Config
+from src.ops import NUMPY_OPS
+from src.quantize import quantize_tensor
+from src.strategies import MinMax, ThresholdRequest
+
+
+def generate_regime_tensors(
+    size: int,
+    seed: int,
+    fixture_tensor: np.ndarray,
+) -> list[tuple[str, np.ndarray]]:
+    """Construct controlled synthetic regimes plus the configured Qwen3 fixture."""
+    rng = np.random.default_rng(seed)
+    gaussian = rng.normal(0.0, 0.05, size=size)
+    laplace = rng.laplace(0.0, 0.035, size=size)
+    heavy_outlier = rng.normal(0.0, 0.05, size=size)
+    outlier_count = min(size, max(4, size // 1000))
+    heavy_outlier[:outlier_count] = rng.choice([-1.0, 1.0], size=outlier_count) * 2.5
+    return [
+        ("gaussian_light_tail", gaussian),
+        ("laplace_heavy_tail", laplace),
+        ("gaussian_with_outliers", heavy_outlier),
+        ("qwen3_k_proj_fixture", fixture_tensor),
+    ]
+
+
+def run_minmax_study(config: Config, fixture_tensor: np.ndarray) -> list[dict[str, Any]]:
+    """Measure the MinMax error decomposition for every regime and bit-width."""
+    strategy = MinMax()
+    regimes = generate_regime_tensors(
+        config["analysis"]["synthetic_size"], config["seed"], fixture_tensor
+    )
+    owner = config.owner_for(strategy.name)
+    rows = []
+    for regime, values in regimes:
+        for bits in config["quantization"]["bits"]:
+            result = strategy.quantize(ThresholdRequest(values, bits))
+            rows.append(
+                {
+                    "method": strategy.name,
+                    "owner": owner,
+                    "regime": regime,
+                    "bits": bits,
+                    "threshold": result.threshold,
+                    **result.breakdown.to_row(),
+                }
+            )
+    return rows
+
+
+def run_percentile_sweep_study(
+    config: Config, fixture_tensor: np.ndarray
+) -> list[dict[str, Any]]:
+    """Sweep the configured fixture percentiles and flag the minimum MSE per bit-width."""
+    percentiles = tuple(float(p) for p in config["quantization"]["percentiles"])
+    thresholds = NUMPY_OPS.abs_quantiles(fixture_tensor, percentiles)
+    rows = []
+    for bits in config["quantization"]["bits"]:
+        bit_rows = []
+        for percentile, threshold in zip(percentiles, thresholds, strict=True):
+            result = quantize_tensor(fixture_tensor, bits=bits, threshold=threshold)
+            bit_rows.append(
+                {
+                    "bits": bits,
+                    "percentile": percentile,
+                    "threshold": threshold,
+                    **result.breakdown.to_row(),
+                    "is_minimum": False,
+                }
+            )
+        min(bit_rows, key=lambda row: row["mse_total"])["is_minimum"] = True
+        rows.extend(bit_rows)
+    return rows
+
 
 @dataclass(frozen=True, slots=True)
 class BootstrapInterval:

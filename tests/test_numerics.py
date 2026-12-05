@@ -9,6 +9,17 @@ import pytest
 from src.ops import NUMPY_OPS
 from src.quantize import qmax_for_bits, quantize_tensor
 from src.strategies import ClipWeightedHistogramMse, MinMax, ThresholdRequest
+from src.studies import generate_regime_tensors
+
+
+def test_data_generator_seed_determinism() -> None:
+    """The same seed produces bit-exact synthetic regimes."""
+    fixture = np.ones((4, 4), dtype=np.float64)
+    first = generate_regime_tensors(1024, seed=24110053, fixture_tensor=fixture)
+    second = generate_regime_tensors(1024, seed=24110053, fixture_tensor=fixture)
+    for (name1, values1), (name2, values2) in zip(first, second, strict=True):
+        assert name1 == name2
+        np.testing.assert_array_equal(values1, values2)
 
 
 def test_hand_calculated_orthogonal_decomposition() -> None:
