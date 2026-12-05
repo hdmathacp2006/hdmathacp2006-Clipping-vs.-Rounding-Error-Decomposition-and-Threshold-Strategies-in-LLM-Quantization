@@ -1,0 +1,3 @@
+regime,bits,reference_gain_per_bit,recommended_group_size,b_eff,mse_total,per_tensor_mse
+qwen3_1p7b_k_proj_sample,4,2.1990713471,64,4.25,2.38209614107e-05,0.000136519274909
+qwen3_1p7b_k_proj_sample,8,2.01133750017,64,8.25,7.17233228083e-08,4.23349458317e-07

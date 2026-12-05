@@ -8,6 +8,8 @@ Strategies:
        optimizer minimizing ``lambda_clip * MSE_clip(c) + MSE_round(c)``, ``O(n + B)``.
     4. ``Group128Quant`` (ThanhVien4): Group-wise ``G=128`` symmetric MinMax
        quantization breaking the 1D per-tensor U-curve, ``O(n)``.
+    5. ``Group128Clip`` (ThanhVien4, variant of 4): same groups, but each group picks the
+       MSE-optimal clipping ratio ``alpha`` from a grid of ``A`` values, ``O(nA)``.
 """
 from __future__ import annotations
 
@@ -240,15 +242,19 @@ class Group128Quant(ClipStrategy):
     theoretical_complexity: str = "O(n)"
     granularity: str = "group_128"
 
-    def __init__(self, group_size: int = 128) -> None:
+    alphas: tuple[float, ...] = (1.0,)
+
+    def __init__(self, group_size: int = 128, scale_dtype: str | None = None) -> None:
         """Initialize the group-wise quantizer.
 
         Args:
             group_size: Number of contiguous elements sharing one symmetric scale.
+            scale_dtype: Storage dtype of the per-group scales (``None`` keeps float64).
         """
         if group_size < 8:
             raise ValueError(f"group_size must be >= 8, got {group_size}.")
         self.group_size = int(group_size)
+        self.scale_dtype = scale_dtype
 
     def select(self, request: ThresholdRequest) -> float:
         """Return the mean group clipping threshold across all ``G=128`` blocks.
@@ -259,7 +265,7 @@ class Group128Quant(ClipStrategy):
         Returns:
             Mean group threshold ``E_g[max |x_g|]``.
         """
-        raise NotImplementedError("TODO (ThanhVien4): Implement Group128Quant.select().")
+        return self.quantize(request).threshold
 
     def quantize(self, request: ThresholdRequest) -> QuantResult:
         """Quantize ``request.values`` in ``group_size`` blocks and return ``QuantResult``.
@@ -270,14 +276,67 @@ class Group128Quant(ClipStrategy):
         Returns:
             ``QuantResult`` with exact float64 group-wise ``ErrorBreakdown``.
         """
-        raise NotImplementedError("TODO (ThanhVien4): Implement Group128Quant.quantize().")
+        result, _ = quantize_groupwise(
+            request.values,
+            request.bits,
+            self.group_size,
+            alphas=self.alphas,
+            scale_dtype=self.scale_dtype,
+        )
+        return result
 
 
-STRATEGY_NAMES = (MinMax.name, AciqLaplace.name, ClipWeightedHistogramMse.name, Group128Quant.name)
+class Group128Clip(Group128Quant):
+    """Group-wise ``G=128`` quantization with a per-group MSE-optimal clipping ratio.
+
+    Owner:
+        ThanhVien4 (variant of ``Group128Quant``).
+
+    Every group tries ``c_k = alpha * max|x_g|`` for ``alpha`` on a uniform grid in
+    ``[alpha_min, 1]`` and keeps the value with the smallest group SSE. ``alpha = 1``
+    is always on the grid, so the result is never worse than ``Group128Quant`` in MSE.
+    Unlike ``Group128Quant``, ``mse_clip`` can be positive: the clip/round U-curve
+    reappears inside each group.
+    """
+
+    name: str = "group128_clip"
+    theoretical_complexity: str = "O(nA)"
+    granularity: str = "group_128"
+
+    def __init__(
+        self,
+        group_size: int = 128,
+        scale_dtype: str | None = None,
+        alpha_min: float = 0.5,
+        alpha_steps: int = 26,
+    ) -> None:
+        """Initialize the clipped group-wise quantizer.
+
+        Args:
+            group_size: Number of contiguous elements sharing one symmetric scale.
+            scale_dtype: Storage dtype of the per-group scales (``None`` keeps float64).
+            alpha_min: Smallest clipping ratio on the grid, in ``(0, 1]``.
+            alpha_steps: Number of grid points ``A >= 2`` (inclusive of 1.0).
+        """
+        super().__init__(group_size=group_size, scale_dtype=scale_dtype)
+        if not 0.0 < alpha_min <= 1.0 or alpha_steps < 2:
+            raise ValueError(f"Need 0 < alpha_min <= 1 and alpha_steps >= 2, got {alpha_min}, {alpha_steps}.")
+        self.alphas = tuple(float(a) for a in np.linspace(alpha_min, 1.0, int(alpha_steps)))
+
+
+STRATEGY_NAMES = (
+    MinMax.name,
+    AciqLaplace.name,
+    ClipWeightedHistogramMse.name,
+    Group128Quant.name,
+    Group128Clip.name,
+)
+
+
 
 
 def build_all_strategies(quant_cfg: dict[str, Any]) -> dict[str, ClipStrategy]:
-    """Instantiate the four canonical A3 strategies (one per team member).
+    """Instantiate the four canonical A3 strategies (one per team member) plus ``Group128Clip``.
 
     Args:
         quant_cfg: The ``quantization`` section of ``config.yaml``.
@@ -292,5 +351,14 @@ def build_all_strategies(quant_cfg: dict[str, Any]) -> dict[str, ClipStrategy]:
             bins=int(quant_cfg.get("histogram_bins", 2048)),
             clip_weight=float(quant_cfg.get("clip_weight", 5.0)),
         ),
-        Group128Quant.name: Group128Quant(group_size=int(quant_cfg.get("group_size", 128))),
+        Group128Quant.name: Group128Quant(
+            group_size=int(quant_cfg.get("group_size", 128)),
+            scale_dtype=quant_cfg.get("scale_dtype"),
+        ),
+        Group128Clip.name: Group128Clip(
+            group_size=int(quant_cfg.get("group_size", 128)),
+            scale_dtype=quant_cfg.get("scale_dtype"),
+            alpha_min=float(quant_cfg.get("group_clip_alpha_min", 0.5)),
+            alpha_steps=int(quant_cfg.get("group_clip_alpha_steps", 26)),
+        ),
     }

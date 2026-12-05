@@ -10,6 +10,7 @@ from scripts.study_lambda import run
 from src.config import Config
 from src.reporting import archived_formats, write_figures
 from src.tv3_studies import reversal_study, run_cpu_studies, save_table
+from src.tv4_studies import run_tv4_studies
 
 
 def main():
@@ -28,6 +29,7 @@ def main():
              sai_so=r["mse_total"], thoi_gian_s="", bo_nho_byte="",
              ghi_chu=f'ThanhVien3; c={r["threshold"]}; weight MSE')
         for r in rows]
+    main_rows.extend(run_tv4_studies(config))
     main_rows.extend(archived_formats(config))
     from scripts.analyze_pair import analyze
     pairs = config.path("snapshots") / "lambda_pair"

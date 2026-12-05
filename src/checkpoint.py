@@ -176,6 +176,8 @@ class VariantCodec:
         output_path: str | Path,
         device: str = "cpu",
         group_size: int | None = None,
+        clip_alphas: list[float] | None = None,
+        scale_dtype: str | None = None,
     ) -> dict[str, Any]:
         """Quantize target weights (per-tensor or group-wise), pack INT4, and save Safetensors.
 
@@ -187,6 +189,10 @@ class VariantCodec:
             output_path: Destination ``.safetensors`` path.
             device: Compute device string.
             group_size: Optional group size (e.g. ``128``) for group-wise quantization.
+            clip_alphas: Optional per-group clipping-ratio grid (``Group128Clip``); ``None``
+                means plain group MinMax. Must match the strategy measured in the sweep.
+            scale_dtype: Storage dtype of group scales (``float16``, ``bfloat16``,
+                ``float32``); ``None`` stores float32 as older snapshots did.
 
         Returns:
             Metadata summary including exact compressed byte size on disk.
@@ -195,11 +201,25 @@ class VariantCodec:
         from safetensors.torch import save_file
 
         payload: dict[str, Any] = {}
-        meta: dict[str, Any] = {"bits": bits, "group_size": group_size, "tensors": {}}
+        meta: dict[str, Any] = {
+            "bits": bits,
+            "group_size": group_size,
+            "clip_alphas": clip_alphas,
+            "scale_dtype": scale_dtype,
+            "tensors": {},
+        }
+        storage = getattr(torch, scale_dtype) if scale_dtype in ("float16", "bfloat16") else torch.float32
         for name, tensor in checkpoint.iter_tensors(tensor_names, device=device):
             if group_size is not None:
-                res, g_scales = quantize_groupwise(tensor, bits=bits, group_size=group_size)
-                payload[f"{name}__scales"] = g_scales.to(dtype=torch.float32).cpu()
+                res, g_scales = quantize_groupwise(
+                    tensor,
+                    bits=bits,
+                    group_size=group_size,
+                    alphas=tuple(clip_alphas or (1.0,)),
+                    scale_dtype=scale_dtype,
+                )
+                # Scales were already rounded to ``scale_dtype``, so this cast is exact.
+                payload[f"{name}__scales"] = g_scales.to(dtype=storage).cpu()
                 scale_val = 0.0
                 c_val = float(res.threshold)
             else:

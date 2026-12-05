@@ -266,51 +266,235 @@ def quantize_per_channel(
     return total
 
 
-def quantize_groupwise_torch(values: Any, bits: int, group_size: int) -> tuple[QuantResult, Any]:
-    """Quantize a PyTorch tensor in contiguous symmetric MinMax groups in float64.
+SCALE_DTYPE_BITS: dict[str, int] = {"float64": 64, "float32": 32, "float16": 16, "bfloat16": 16}
+# Smallest positive (subnormal) value of each storage dtype; keeps rounded scales strictly > 0.
+SCALE_DTYPE_TINY: dict[str, float] = {"float32": 2.0**-149, "float16": 2.0**-24, "bfloat16": 2.0**-133}
+
+
+def round_scales_numpy(scales: np.ndarray, scale_dtype: str | None) -> np.ndarray:
+    """Round positive float64 group scales to their storage dtype (round-to-nearest-even).
+
+    Codes must be computed with the *stored* scale, otherwise the saved variant would
+    dequantize with a different step than the one used for rounding.
+
+    Args:
+        scales: Positive float64 scales, one per group.
+        scale_dtype: ``None``/``float64`` (no rounding), ``float32``, ``float16`` or ``bfloat16``.
+
+    Returns:
+        Float64 array holding exactly representable, strictly positive storage values.
+    """
+    if scale_dtype in (None, "float64"):
+        return scales
+    if scale_dtype == "bfloat16":
+        bits32 = scales.astype(np.float32).view(np.uint32)
+        rounded = ((bits32 + np.uint32(0x7FFF) + ((bits32 >> 16) & np.uint32(1))) >> 16) << 16
+        stored = rounded.astype(np.uint32).view(np.float32)
+    else:
+        stored = scales.astype(np.dtype(scale_dtype))
+    return np.maximum(stored.astype(np.float64), SCALE_DTYPE_TINY[scale_dtype])
+
+
+def round_scales_torch(scales: Any, scale_dtype: str | None) -> Any:
+    """PyTorch twin of ``round_scales_numpy`` (same rounding, same positive floor).
+
+    Args:
+        scales: Positive float64 ``torch.Tensor`` of scales.
+        scale_dtype: ``None``/``float64``, ``float32``, ``float16`` or ``bfloat16``.
+
+    Returns:
+        Float64 ``torch.Tensor`` of exactly representable, strictly positive storage values.
+    """
+    import torch
+
+    if scale_dtype in (None, "float64"):
+        return scales
+    stored = scales.to(getattr(torch, scale_dtype)).to(torch.float64)
+    return stored.clamp_min(SCALE_DTYPE_TINY[scale_dtype])
+
+
+def groupwise_breakdown(
+    groups: Any,
+    clipped: Any,
+    restored: Any,
+    thresholds: Any,
+    count: int,
+) -> ErrorBreakdown:
+    """Measure the orthogonal clip/round/cross decomposition of a padded group matrix.
+
+    Padding entries are zeros: they are never clipped and round to zero, so they add
+    nothing to any sum, while ``count`` (the true element count) is the MSE denominator.
+
+    Args:
+        groups: Padded ``(K, G)`` float64 input (NumPy array or ``torch.Tensor``).
+        clipped: Inputs clipped to ``[-c_k, c_k]`` per group.
+        restored: Dequantized reconstruction ``s_k * q``.
+        thresholds: Per-group thresholds ``c_k`` (shape ``(K,)``).
+        count: Number of real (unpadded) elements.
+
+    Returns:
+        ``ErrorBreakdown`` measured element-wise, not assumed.
+    """
+    e_clip = groups - clipped
+    e_round = clipped - restored
+    e_total = groups - restored
+    n_clipped = (abs(groups) > thresholds[:, None]).sum()
+    return ErrorBreakdown(
+        n=count,
+        sum_clip=float((e_clip * e_clip).sum()),
+        sum_round=float((e_round * e_round).sum()),
+        sum_cross=float(2.0 * (e_clip * e_round).sum()),
+        sum_total=float((e_total * e_total).sum()),
+        clipped=int(n_clipped),
+    )
+
+
+def quantize_groupwise_torch(
+    values: Any,
+    bits: int,
+    group_size: int,
+    alphas: tuple[float, ...] = (1.0,),
+    scale_dtype: str | None = None,
+) -> tuple[QuantResult, Any]:
+    """Quantize a PyTorch tensor in contiguous symmetric groups in float64.
+
+    Each group ``k`` uses threshold ``c_k = alpha_k * max|x_g|`` where ``alpha_k`` is the
+    per-group MSE-optimal value in ``alphas`` (``alphas=(1.0,)`` is plain group MinMax).
 
     Args:
         values: Input ``torch.Tensor``.
         bits: Target integer bit-width.
         group_size: Number of contiguous elements per quantization scale group.
+        alphas: Candidate clipping ratios in ``(0, 1]``; ties keep the larger ratio.
+        scale_dtype: Storage dtype of the scales (``None`` keeps float64).
 
     Returns:
-        Tuple ``(QuantResult, group_scales_f64)``.
+        Tuple ``(QuantResult, group_scales_f64)`` with a measured ``ErrorBreakdown``.
     """
-    raise NotImplementedError("TODO (ThanhVien4): Implement quantize_groupwise_torch().")
+    import torch
+    from torch.nn.functional import pad
+
+    qmax = qmax_for_bits(bits)
+    original = values.detach().to(dtype=torch.float64)
+    flat = original.reshape(-1)
+    count = flat.numel()
+    if count == 0:
+        codes = original.to(dtype=torch.int8)
+        return QuantResult(bits, 0.0, 1.0, codes, original, ErrorBreakdown.empty()), flat
+
+    groups = pad(flat, (0, -count % group_size)).reshape(-1, group_size)
+    max_abs = groups.abs().amax(dim=1)
+    best_sse = best_codes = best_scales = best_c = None
+    for alpha in sorted({float(a) for a in alphas}, reverse=True):
+        c = max_abs * alpha
+        scales = round_scales_torch(torch.where(c > 0.0, c / qmax, torch.ones_like(c)), scale_dtype)
+        clipped = torch.maximum(torch.minimum(groups, c[:, None]), -c[:, None])
+        g_codes = (clipped / scales[:, None]).round().clamp(-qmax, qmax)
+        sse = (groups - g_codes * scales[:, None]).square().sum(dim=1)
+        if best_sse is None:
+            best_sse, best_codes, best_scales, best_c = sse, g_codes, scales, c
+            continue
+        better = sse < best_sse
+        best_sse = torch.where(better, sse, best_sse)
+        best_codes = torch.where(better[:, None], g_codes, best_codes)
+        best_scales = torch.where(better, scales, best_scales)
+        best_c = torch.where(better, c, best_c)
+
+    clipped = torch.maximum(torch.minimum(groups, best_c[:, None]), -best_c[:, None])
+    restored_groups = best_codes * best_scales[:, None]
+    breakdown = groupwise_breakdown(groups, clipped, restored_groups, best_c, count)
+    codes = best_codes.to(torch.int8).reshape(-1)[:count].reshape(original.shape)
+    restored = restored_groups.reshape(-1)[:count].reshape(original.shape)
+    result = QuantResult(
+        bits, float(best_c.mean().item()), float(best_scales.mean().item()), codes, restored, breakdown
+    )
+    return result, best_scales
 
 
-def quantize_groupwise_numpy(values: Any, bits: int, group_size: int) -> tuple[QuantResult, np.ndarray]:
-    """Quantize a NumPy array in contiguous symmetric MinMax groups in float64.
+def quantize_groupwise_numpy(
+    values: Any,
+    bits: int,
+    group_size: int,
+    alphas: tuple[float, ...] = (1.0,),
+    scale_dtype: str | None = None,
+) -> tuple[QuantResult, np.ndarray]:
+    """Quantize a NumPy array in contiguous symmetric groups in float64.
+
+    Each group ``k`` uses threshold ``c_k = alpha_k * max|x_g|`` where ``alpha_k`` is the
+    per-group MSE-optimal value in ``alphas`` (``alphas=(1.0,)`` is plain group MinMax).
 
     Args:
         values: Input array-like numeric data.
         bits: Target integer bit-width.
         group_size: Number of contiguous elements per quantization scale group.
+        alphas: Candidate clipping ratios in ``(0, 1]``; ties keep the larger ratio.
+        scale_dtype: Storage dtype of the scales (``None`` keeps float64).
 
     Returns:
-        Tuple ``(QuantResult, group_scales_f64)``.
+        Tuple ``(QuantResult, group_scales_f64)`` with a measured ``ErrorBreakdown``.
     """
-    raise NotImplementedError("TODO (ThanhVien4): Implement quantize_groupwise_numpy().")
+    qmax = qmax_for_bits(bits)
+    original = np.asarray(values, dtype=np.float64)
+    flat = original.ravel()
+    count = flat.size
+    if count == 0:
+        codes = original.astype(np.int8)
+        return QuantResult(bits, 0.0, 1.0, codes, original, ErrorBreakdown.empty()), flat
+
+    groups = np.pad(flat, (0, -count % group_size)).reshape(-1, group_size)
+    max_abs = np.max(np.abs(groups), axis=1)
+    best_sse = best_codes = best_scales = best_c = None
+    for alpha in sorted({float(a) for a in alphas}, reverse=True):
+        c = max_abs * alpha
+        scales = round_scales_numpy(np.where(c > 0.0, c / qmax, 1.0), scale_dtype)
+        clipped = np.clip(groups, -c[:, None], c[:, None])
+        g_codes = np.clip(np.rint(clipped / scales[:, None]), -qmax, qmax)
+        sse = np.square(groups - g_codes * scales[:, None]).sum(axis=1)
+        if best_sse is None:
+            best_sse, best_codes, best_scales, best_c = sse, g_codes, scales, c
+            continue
+        better = sse < best_sse
+        best_sse = np.where(better, sse, best_sse)
+        best_codes = np.where(better[:, None], g_codes, best_codes)
+        best_scales = np.where(better, scales, best_scales)
+        best_c = np.where(better, c, best_c)
+
+    clipped = np.clip(groups, -best_c[:, None], best_c[:, None])
+    restored_groups = best_codes * best_scales[:, None]
+    breakdown = groupwise_breakdown(groups, clipped, restored_groups, best_c, count)
+    codes = best_codes.astype(np.int8).ravel()[:count].reshape(original.shape)
+    restored = restored_groups.ravel()[:count].reshape(original.shape)
+    result = QuantResult(bits, float(best_c.mean()), float(best_scales.mean()), codes, restored, breakdown)
+    return result, best_scales
 
 
 def quantize_groupwise(
     values: Any,
     bits: int,
     group_size: int = 128,
+    alphas: tuple[float, ...] = (1.0,),
+    scale_dtype: str | None = None,
 ) -> tuple[QuantResult, Any]:
-    """Quantize a tensor in contiguous symmetric MinMax groups of ``group_size`` in float64.
+    """Quantize a tensor in contiguous symmetric groups of ``group_size`` in float64.
 
     Args:
         values: Input NumPy array or PyTorch tensor.
         bits: Target integer bit-width (e.g. 4 or 8).
-        group_size: Number of contiguous elements per quantization scale group.
+        group_size: Number of contiguous elements per quantization scale group (``>= 1``).
+        alphas: Candidate per-group clipping ratios (``(1.0,)`` = group MinMax, no clipping).
+        scale_dtype: Storage dtype of the scales: ``None``/``float64``, ``float32``,
+            ``float16`` or ``bfloat16``.
 
     Returns:
         Tuple ``(QuantResult, group_scales)``.
     """
     from src.ops import is_torch_tensor
 
-    if is_torch_tensor(values):
-        return quantize_groupwise_torch(values, bits=bits, group_size=group_size)
-    return quantize_groupwise_numpy(values, bits=bits, group_size=group_size)
+    if group_size < 1:
+        raise ValueError(f"group_size must be >= 1, got {group_size}.")
+    if not alphas or any(not 0.0 < float(a) <= 1.0 for a in alphas):
+        raise ValueError(f"alphas must be non-empty and inside (0, 1], got {alphas}.")
+    if scale_dtype not in (None, *SCALE_DTYPE_BITS):
+        raise ValueError(f"Unsupported scale_dtype {scale_dtype!r}.")
+    fn = quantize_groupwise_torch if is_torch_tensor(values) else quantize_groupwise_numpy
+    return fn(values, bits=bits, group_size=group_size, alphas=tuple(alphas), scale_dtype=scale_dtype)

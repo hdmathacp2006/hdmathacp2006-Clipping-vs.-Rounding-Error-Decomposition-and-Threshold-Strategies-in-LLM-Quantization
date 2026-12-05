@@ -21,7 +21,7 @@ from src.io import (
 )
 from src.ops import ops_for
 from src.quantize import ErrorBreakdown, quantize_tensor
-from src.strategies import ClipStrategy, ThresholdRequest, build_all_strategies
+from src.strategies import ClipStrategy, Group128Quant, ThresholdRequest, build_all_strategies
 
 
 def run_directory(base_dir: str | Path, run_id: str) -> Path:
@@ -164,6 +164,8 @@ class WeightSweeper:
                 "bits": bits,
                 "granularity": strat.granularity,
                 "group_size": getattr(strat, "group_size", None),
+                "clip_alphas": list(getattr(strat, "alphas", (1.0,))),
+                "scale_dtype": getattr(strat, "scale_dtype", None),
                 "elapsed_s": elapsed[(m_name, bits)],
                 "peak_rss_bytes": host_peak_rss_bytes(),
                 **brk.to_row(),
@@ -259,6 +261,8 @@ class EvaluationStage:
             output_path=variant_file,
             device=device,
             group_size=entry.get("group_size"),
+            clip_alphas=entry.get("clip_alphas"),
+            scale_dtype=entry.get("scale_dtype"),
         )
         return variant_file, int(saved["bytes"])
 
@@ -423,7 +427,13 @@ class ExperimentRunner:
         Returns:
             Aggregated sweep summary dictionary.
         """
-        strategies = build_all_strategies(self.config["quantization"])
+        q_cfg = self.config["quantization"]
+        strategies = build_all_strategies(q_cfg)
+        # Extra group sizes measured on GPU to check the G knee with real Perplexity.
+        for g in q_cfg.get("gpu_group_sizes", []):
+            strategies[f"group{int(g)}_quant"] = Group128Quant(
+                group_size=int(g), scale_dtype=q_cfg.get("scale_dtype")
+            )
         if strategy:
             if strategy not in strategies:
                 raise ValueError(f"Unknown strategy {strategy!r}. Choose from {list(strategies)}.")

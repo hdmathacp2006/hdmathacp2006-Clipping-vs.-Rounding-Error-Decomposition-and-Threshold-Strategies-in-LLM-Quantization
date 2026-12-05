@@ -4,6 +4,10 @@ owners:
   aciq_laplace: ThanhVien2
   clip_weighted_hist: ThanhVien3
   group128_quant: ThanhVien4
+  group128_clip: ThanhVien4
+  group32_quant: ThanhVien4
+  group64_quant: ThanhVien4
+  group256_quant: ThanhVien4
 model:
   repo: Qwen/Qwen3-1.7B-Base
   revision: ea980cb0a6c2ae4b936e82123acc929f1cec04c1
@@ -41,6 +45,13 @@ quantization:
   clip_weight: 5.0
   aciq_iterations: 64
   group_size: 128
+  scale_dtype: float16
+  group_clip_alpha_min: 0.5
+  group_clip_alpha_steps: 26
+  gpu_group_sizes:
+  - 32
+  - 64
+  - 256
   chunk_elements: 4194304
 evaluation:
   batch_size: 128
@@ -151,3 +162,36 @@ fixture_study:
   - 99.9
   - 100
   outlier_multiplier: 10
+tv4_study:
+  bits:
+  - 4
+  - 8
+  group_sizes:
+  - 1
+  - 2
+  - 4
+  - 8
+  - 16
+  - 32
+  - 64
+  - 128
+  - 256
+  - 512
+  - 1024
+  - 2048
+  - 4096
+  scale_dtypes:
+  - float64
+  - float32
+  - float16
+  - bfloat16
+  outlier_periods:
+  - 32
+  - 64
+  - 128
+  - 256
+  - 512
+  - 1024
+  - 2048
+  - 4096
+  outlier_sigma: 10

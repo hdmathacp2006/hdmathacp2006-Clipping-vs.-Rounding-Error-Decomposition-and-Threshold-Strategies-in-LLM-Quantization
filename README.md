@@ -112,5 +112,25 @@ if ($LASTEXITCODE -ne 0) { throw 'Chạy tiếp trên Modal thất bại.' }
 
 * Dòng fixture của TV3 đo **MSE trên trọng số**. Dòng WikiText có chữ archived tổng hợp 11 cấu hình đã lưu và đã kiểm SHA-256. Với dữ liệu cũ, elapsed time gồm cả công việc của evaluator; variant_bytes chỉ phản ánh tệp biến thể đã ghi. Baseline FP32 thiếu số byte trong snapshot cũ. Các cột trống biểu thị chưa có phép đo tương ứng.
 * Lượt Modal mới ghi thời gian forward riêng và dung lượng toàn bộ trọng số bằng byte của tệp thực. INT4 gồm tệp biến thể và phần trọng số chưa lượng tử hóa. Suy luận dùng trọng số đã giải lượng tử sang FP32. Các file trọng số tạm nằm trong worker; JSON chứa kích thước đã đo.
-* [Phân công](report/phan_cong.md) ghi các phần đang chờ người phụ trách. CPU mặc định tái lập TV3 và đọc kết quả lưu của các cấu hình khác. Việc chạy mới toàn bộ bốn chiến lược phụ thuộc phần triển khai MinMax, ACIQ và Group128. Các hàm tương ứng còn TODO trong src/strategies.py và src/quantize.py.
+* [Phân công](report/phan_cong.md) ghi các phần đang chờ người phụ trách. CPU mặc định tái lập TV3 và đọc kết quả lưu của các cấu hình khác. Việc chạy mới toàn bộ bốn chiến lược phụ thuộc phần triển khai MinMax và ACIQ, hai hàm này còn TODO trong src/strategies.py. Group128 (TV4) đã có trong src/quantize.py và src/strategies.py.
 * [Chuẩn bị bảo vệ TV3](report/bao_ve_tv3.md) và [nguồn dữ liệu](data/SOURCE_AND_LICENSE.md).
+
+## TV4 · Lượng tử hóa theo nhóm G
+
+`run_all.py` gọi `src/tv4_studies.py` và ghi vào [`results/tv4/`](results/tv4):
+
+* `group_size_sweep.csv`, `group_size.png`: MSE clip, round, cross đo trực tiếp cho G từ 1 đến n trên 3 phân phối tổng hợp và mẫu k_proj. G = n là MinMax per-tensor. Cột `theory_ratio` so với mô hình nhiễu đều; `b_eff = b + scale_bits·K/n`.
+* `group_size_knee.csv`: G nhỏ nhất mà việc giảm một nửa G còn lợi hơn thêm một bit mã.
+* `group_vs_clip.csv`: MinMax per-tensor, histogram, `group128_quant` và `group128_clip` (cắt biên tối ưu MSE theo từng nhóm).
+* `outlier_density.csv`, `outlier_density_switch.csv`: mật độ ngoại lai 10σ mỗi nhóm mà Group128 bắt đầu thua histogram.
+* `scale_precision.csv`: sai số khi lưu scale ở float32, float16, bfloat16.
+
+Scale của nhóm lưu theo `quantization.scale_dtype` (mặc định `float16`). Snapshot `qwen1p7b-b2` tạo lúc scale còn lưu float32. Chạy GPU riêng từng biến thể TV4, mỗi lệnh một `run_id`:
+
+```powershell
+foreach ($s in 'group128_quant', 'group128_clip', 'group32_quant', 'group64_quant', 'group256_quant') {
+    & $python -m modal run 'scripts/run_modal.py::main' --run-id "tv4-$s" --strategy $s --stage all
+    if ($LASTEXITCODE -ne 0) { throw "Chạy GPU $s thất bại." }
+}
+```
+

@@ -85,8 +85,9 @@ def main(run_id: str, stage: str = "all", strategy: str = "") -> None:
     valid = {"prepare", "pilot", "sweep", "evaluate", "export", "all"}
     if stage not in valid:
         raise ValueError(f"Invalid Modal stage {stage!r}; expected one of {sorted(valid)}.")
-    if strategy and strategy not in STRATEGY_NAMES:
-        raise ValueError(f"Unknown strategy {strategy!r}. Choose from {list(STRATEGY_NAMES)}.")
+    known = [*STRATEGY_NAMES, *(f"group{int(g)}_quant" for g in CONFIG["quantization"].get("gpu_group_sizes", []))]
+    if strategy and strategy not in known:
+        raise ValueError(f"Unknown strategy {strategy!r}. Choose from {known}.")
 
     snapshots = CONFIG.path("snapshots")
     local_run = run_directory(snapshots / "strategies" / strategy if strategy else snapshots, run_id)
