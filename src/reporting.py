@@ -1,9 +1,6 @@
-from pathlib import Path
-
 import numpy as np
 
 from src.io import read_json, verify_inventory
-from src.tv3_studies import save_table
 
 
 def archived_formats(config):
@@ -11,10 +8,11 @@ def archived_formats(config):
     manifest = read_json(directory / "manifest.json")
     verify_inventory(directory, manifest["files"])
     for method, result in read_json(directory / "eval_summary.json").items():
+        owner = config.owner_for(method) if method.startswith(tuple(config["owners"])) else "ThanhVien1"
         yield dict(phuong_an=method, bai_toan="WikiText-2 / archived qwen1p7b-b2",
                    kich_co=result["total_tokens"], sai_so=result["logits_l2"],
                    thoi_gian_s=result["elapsed_s"], bo_nho_byte=result.get("variant_bytes", ""),
-                   ghi_chu=f'PPL={result["ppl"]}; elapsed evaluation seconds; saved variant bytes')
+                   ghi_chu=f'{owner} (current owner); PPL={result["ppl"]}; elapsed evaluation seconds; saved variant bytes')
 
 
 def write_figures(folder):
