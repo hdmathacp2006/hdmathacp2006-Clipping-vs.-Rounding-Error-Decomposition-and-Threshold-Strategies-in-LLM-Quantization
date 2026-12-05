@@ -17,7 +17,7 @@ def main():
     best = min(rows, key=lambda row: float(row["mse_total"]))
     ax.axvline(float(best["threshold"]), linestyle=":", label=f'Minimum on grid: P{best["parameter"]}')
     ax.set(xlabel="Clipping threshold c", ylabel="Measured MSE",
-           title="Qwen3-14B layer 0 k_proj sample, INT4")
+           title="Qwen3-1.7B-Base layer 0 k_proj sample, INT4")
     ax.legend()
     fig.tight_layout()
     fig.savefig(output / "threshold_curve.png", dpi=150)
