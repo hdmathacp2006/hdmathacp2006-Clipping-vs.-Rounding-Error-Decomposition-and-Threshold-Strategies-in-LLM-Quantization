@@ -1,12 +1,48 @@
-"""Tests for clip-weighted histogram threshold selection."""
+"""Tests for quantization errors and threshold selection."""
 from __future__ import annotations
+
+import math
 
 import numpy as np
 import pytest
 
 from src.ops import NUMPY_OPS
 from src.quantize import qmax_for_bits, quantize_tensor
-from src.strategies import ClipWeightedHistogramMse, ThresholdRequest
+from src.strategies import ClipWeightedHistogramMse, MinMax, ThresholdRequest
+
+
+def test_hand_calculated_orthogonal_decomposition() -> None:
+    """Verify exact hand-calculated MSE_clip, MSE_round, and zero cross term."""
+    values = np.array([-3.0, -1.0, 0.25, 1.0, 3.0], dtype=np.float64)
+    res = quantize_tensor(values, bits=4, threshold=1.4)
+    brk = res.breakdown
+    expected_clip = ((3.0 - 1.4) ** 2 * 2) / 5.0
+    expected_round = ((0.25 - 0.2) ** 2) / 5.0
+    assert math.isclose(brk.mse_clip, expected_clip, rel_tol=1e-12, abs_tol=1e-15)
+    assert math.isclose(brk.mse_round, expected_round, rel_tol=1e-12, abs_tol=1e-15)
+    assert abs(brk.mse_cross) < 1e-15
+    assert brk.identity_residual < 1e-15
+
+
+def test_dequantized_within_half_step_for_in_range_values() -> None:
+    """Verify Section 5.5 #3: |x_clip - Q(x)| <= Delta / 2 for all in-range elements."""
+    rng = np.random.default_rng(77)
+    arr = rng.normal(0.0, 0.2, size=4096)
+    for bits in (4, 8):
+        c = 0.4
+        res = quantize_tensor(arr, bits=bits, threshold=c)
+        clipped = np.clip(arr, -c, c)
+        max_err = float(np.max(np.abs(clipped - res.restored)))
+        assert max_err <= 0.5 * res.scale + 1e-14
+
+
+def test_strategy_minmax() -> None:
+    """Verify ThanhVien1 MinMax: exact max|x|, zero clip error, zero-tensor safe."""
+    assert MinMax().select(ThresholdRequest(np.zeros(16, dtype=np.float64), bits=4)) == 0.0
+    arr = np.array([-3.5, -1.0, 0.2, 2.0], dtype=np.float64)
+    res = MinMax().quantize(ThresholdRequest(arr, bits=4))
+    assert math.isclose(res.threshold, 3.5, rel_tol=1e-12)
+    assert res.breakdown.mse_clip == 0.0
 
 
 def test_strategy_clip_weighted_hist() -> None:

@@ -1,4 +1,4 @@
-"""Per-tensor clipping strategy and weighted histogram threshold selection."""
+"""Per-tensor MinMax and weighted histogram threshold selection."""
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -72,6 +72,29 @@ class ClipStrategy(ABC):
         backend = ops_for(request.values)
         c = self.select(request)
         return quantize_tensor(request.values, bits=request.bits, threshold=c, ops=backend)
+
+
+class MinMax(ClipStrategy):
+    """Exact per-tensor extremum threshold ``c = max |x|`` with zero clipping error.
+
+    Owner:
+        ThanhVien1.
+    """
+
+    name: str = "minmax"
+    theoretical_complexity: str = "O(n)"
+    granularity: str = "per_tensor"
+
+    def select(self, request: ThresholdRequest) -> float:
+        """Return ``max |x|`` so that ``mse_clip == 0``.
+
+        Args:
+            request: Threshold selection request containing tensor data and bit-width.
+
+        Returns:
+            Maximum absolute magnitude ``c >= 0.0`` in ``request.values``.
+        """
+        return float(request.resolved_stats(ops_for(request.values)).max_abs)
 
 
 class ClipWeightedHistogramMse(ClipStrategy):
