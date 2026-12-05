@@ -1,0 +1,153 @@
+seed: 24110053
+owners:
+  minmax: ThanhVien1
+  aciq_laplace: ThanhVien2
+  clip_weighted_hist: ThanhVien3
+  group128_quant: ThanhVien4
+model:
+  repo: Qwen/Qwen3-1.7B-Base
+  revision: ea980cb0a6c2ae4b936e82123acc929f1cec04c1
+  layers: 28
+  projections:
+    self_attn:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    mlp:
+    - gate_proj
+    - up_proj
+    - down_proj
+dataset:
+  repo: Salesforce/wikitext
+  revision: b08601e04326c79dfdd32d625aee71d232d685c3
+  file: wikitext-2-raw-v1/test-00000-of-00001.parquet
+  article_heading: ^\s*=\s*[^=]+?\s*=\s*$
+quantization:
+  bits:
+  - 4
+  - 8
+  percentiles:
+  - 0.9
+  - 0.95
+  - 0.98
+  - 0.99
+  - 0.995
+  - 0.999
+  - 0.9995
+  - 0.9999
+  - 1.0
+  histogram_bins: 2048
+  clip_weight: 5.0
+  aciq_iterations: 64
+  group_size: 128
+  chunk_elements: 4194304
+evaluation:
+  batch_size: 128
+  context: 256
+  stride: 128
+  attention: sdpa
+  warmup: 2
+  timing_repeats: 3
+  timing_windows: 8
+  logits_positions_per_window: 1
+  pilot_articles: 2
+  pilot_windows: 4
+analysis:
+  synthetic_size: 32768
+  repeats: 5
+  outlier_magnitudes:
+  - 0
+  - 8
+  - 32
+  - 128
+  - 512
+  stress_multipliers:
+  - 1.0
+  - 10.0
+  - 100.0
+  complexity_sizes:
+  - 4096
+  - 16384
+  - 65536
+  - 131072
+  - 262144
+  - 524288
+  - 1048576
+  - 2097152
+  complexity_repeats: 7
+  confidence: 0.95
+  bootstrap_samples: 2000
+  archived_run: qwen1p7b-b2
+  large_n_minimum: 262144
+  coverage_trials: 1000
+  coverage_sizes:
+  - 8
+  - 64
+  coverage_shift: 0.5
+  coverage_baseline_nll: 2.0
+  coverage_delta_nll: 0.1
+  coverage_shared_halfwidth: 0.3
+  coverage_paired_halfwidth: 0.2
+  token_block_size: 32
+  token_correlation: 0.85
+  sensitivity_bins:
+  - 256
+  - 512
+  - 1024
+  - 2048
+  - 4096
+  sensitivity_clip_weights:
+  - 1.0
+  - 3.0
+  - 5.0
+  - 10.0
+  - 20.0
+  sensitivity_aciq_iters:
+  - 16
+  - 32
+  - 64
+  - 128
+  sensitivity_bootstrap_samples:
+  - 500
+  - 1000
+  - 2000
+  sensitivity_seeds:
+  - 24110053
+  - 24110054
+  - 24110055
+  budget_subsample_ratio: 0.1
+  bootstrap_seed: 23
+modal:
+  gpu: A100-80GB
+  cpu: 8
+  memory_mib: 65536
+  timeout_s: 86400
+  assets_volume: a3-qwen1p7b-assets
+  runs_volume: a3-qwen1p7b-runs
+paths:
+  assets: data/assets
+  runs: data/runs
+  snapshots: data/saved_runs
+  results: results
+  fixture: data/tv3
+fixture_study:
+  bits:
+  - 4
+  - 8
+  bins: 128
+  lambdas:
+  - 0.5
+  - 1
+  - 2
+  - 5
+  - 10
+  percentiles:
+  - 90
+  - 95
+  - 97
+  - 99
+  - 99.5
+  - 99.9
+  - 100
+  outlier_multiplier: 10

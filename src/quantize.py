@@ -1,10 +1,57 @@
-"""Symmetric per-tensor quantization and weight-error decomposition."""
+"""Symmetric uniform quantization, IEEE-754 format specs, and error decomposition."""
 from __future__ import annotations
 
+from pathlib import Path
 from dataclasses import dataclass
 from typing import Any
 
+import numpy as np
+
 from src.ops import ArrayOps, ops_for
+
+
+@dataclass(frozen=True, slots=True)
+class FormatSpec:
+    """Numerical precision specification for floating-point and integer formats.
+
+    Attributes:
+        name: Canonical format name (e.g. ``FP32``, ``BF16``, ``INT8``, ``INT4``).
+        bits: Storage bit-width per scalar element.
+        mantissa_bits: Significand bits (0 for integer formats).
+        eps_mach: Machine epsilon or half-step resolution indicator.
+        max_representable: Maximum finite representable magnitude.
+    """
+
+    name: str
+    bits: int
+    exponent_bits: int
+    mantissa_bits: int
+    eps_mach: float
+    max_representable: float
+
+    def to_row(self) -> dict[str, Any]:
+        """Serialize format metadata into a flat CSV-compatible dictionary.
+
+        Returns:
+            Dictionary of format specifications.
+        """
+        return {
+            "format": self.name,
+            "bits": self.bits,
+            "exponent_bits": self.exponent_bits,
+            "mantissa_bits": self.mantissa_bits,
+            "eps_mach": self.eps_mach,
+            "max_representable": self.max_representable,
+        }
+
+
+FORMAT_SPECS: tuple[FormatSpec, ...] = (
+    FormatSpec("FP32", 32, 8, 23, float(np.finfo(np.float32).eps), float(np.finfo(np.float32).max)),
+    FormatSpec("FP16", 16, 5, 10, float(np.finfo(np.float16).eps), float(np.finfo(np.float16).max)),
+    FormatSpec("BF16", 16, 8, 7, float(2.0**-7), float(3.3895313892515355e38)),
+    FormatSpec("INT8", 8, 0, 0, float(1.0 / 127.0), 127.0),
+    FormatSpec("INT4", 4, 0, 0, float(1.0 / 7.0), 7.0),
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,6 +195,23 @@ def qmax_for_bits(bits: int) -> int:
     return (1 << (bits - 1)) - 1
 
 
+def bf16_to_float64(raw_u16: np.ndarray) -> np.ndarray:
+    """Decode raw ``uint16`` BF16 bit patterns into exact IEEE-754 ``float64``.
+
+    Args:
+        raw_u16: NumPy array of ``uint16`` BF16 bit patterns.
+
+    Returns:
+        Decoded ``float64`` NumPy array with identical shape.
+    """
+    u32 = raw_u16.astype(np.uint32) << np.uint32(16)
+    return u32.view(np.float32).astype(np.float64)
+
+
+def load_fixture_tensor(fixture_dir: Any) -> np.ndarray:
+    return np.load(Path(fixture_dir) / "weights.npy", allow_pickle=False).astype(np.float64)
+
+
 def quantize_tensor(
     values: Any,
     bits: int,
@@ -176,3 +240,77 @@ def quantize_tensor(
     )
     breakdown = ErrorBreakdown(n, s_clip, s_round, s_cross, s_total, n_clipped)
     return QuantResult(bits, float(threshold), scale, codes, restored, breakdown)
+
+
+def quantize_per_channel(
+    matrix: np.ndarray,
+    bits: int,
+    thresholds: np.ndarray,
+) -> ErrorBreakdown:
+    """Quantize a 2D weight matrix row-by-row (per-output-channel) in float64.
+
+    Args:
+        matrix: 2D float64 matrix of shape ``(out_features, in_features)``.
+        bits: Target integer bit-width.
+        thresholds: 1D array of positive thresholds of length ``out_features``.
+
+    Returns:
+        Aggregated ``ErrorBreakdown`` summed across all output channels.
+    """
+    arr = np.asarray(matrix, dtype=np.float64)
+    if arr.ndim != 2 or len(thresholds) != arr.shape[0]:
+        raise ValueError("Per-channel quantization requires 2D matrix and one threshold per row.")
+    total = ErrorBreakdown.empty()
+    for row, c in zip(arr, thresholds, strict=True):
+        total = total + quantize_tensor(row, bits=bits, threshold=float(c)).breakdown
+    return total
+
+
+def quantize_groupwise_torch(values: Any, bits: int, group_size: int) -> tuple[QuantResult, Any]:
+    """Quantize a PyTorch tensor in contiguous symmetric MinMax groups in float64.
+
+    Args:
+        values: Input ``torch.Tensor``.
+        bits: Target integer bit-width.
+        group_size: Number of contiguous elements per quantization scale group.
+
+    Returns:
+        Tuple ``(QuantResult, group_scales_f64)``.
+    """
+    raise NotImplementedError("TODO (ThanhVien4): Implement quantize_groupwise_torch().")
+
+
+def quantize_groupwise_numpy(values: Any, bits: int, group_size: int) -> tuple[QuantResult, np.ndarray]:
+    """Quantize a NumPy array in contiguous symmetric MinMax groups in float64.
+
+    Args:
+        values: Input array-like numeric data.
+        bits: Target integer bit-width.
+        group_size: Number of contiguous elements per quantization scale group.
+
+    Returns:
+        Tuple ``(QuantResult, group_scales_f64)``.
+    """
+    raise NotImplementedError("TODO (ThanhVien4): Implement quantize_groupwise_numpy().")
+
+
+def quantize_groupwise(
+    values: Any,
+    bits: int,
+    group_size: int = 128,
+) -> tuple[QuantResult, Any]:
+    """Quantize a tensor in contiguous symmetric MinMax groups of ``group_size`` in float64.
+
+    Args:
+        values: Input NumPy array or PyTorch tensor.
+        bits: Target integer bit-width (e.g. 4 or 8).
+        group_size: Number of contiguous elements per quantization scale group.
+
+    Returns:
+        Tuple ``(QuantResult, group_scales)``.
+    """
+    from src.ops import is_torch_tensor
+
+    if is_torch_tensor(values):
+        return quantize_groupwise_torch(values, bits=bits, group_size=group_size)
+    return quantize_groupwise_numpy(values, bits=bits, group_size=group_size)

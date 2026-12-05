@@ -1,10 +1,10 @@
 """Run from the repository root with python -m scripts.study_lambda."""
 import csv
-import json
 from pathlib import Path
 
 import numpy as np
 
+from src.io import read_json, sha256_file
 from src.ops import NUMPY_OPS
 from src.quantize import quantize_tensor
 from src.strategies import ClipWeightedHistogramMse, ThresholdRequest
@@ -32,20 +32,34 @@ def measurements(values, design):
                 result = quantize_tensor(tensor, bits, float(threshold))
                 yield dict(case=case, bits=bits, method=method, parameter=parameter,
                            threshold=result.threshold, step=result.scale,
+                           rounding_proxy_mse=(1-result.breakdown.clip_fraction)*result.scale**2/12
+                           if result.threshold > 0 else 0.0,
                            **result.breakdown.to_row())
 
 
 def main():
-    root = Path(__file__).resolve().parents[1]
-    data = root / "data" / "tv3"
-    design = json.loads((data / "design.json").read_text(encoding="utf-8-sig"))
-    rows = list(measurements(np.load(data / "weights.npy").astype(np.float64), design))
-    output = root / "results" / "tv3"
+    from src.config import Config
+    config = Config.load(Path(__file__).resolve().parents[1] / "config.yaml")
+    run(config)
+
+
+def run(config):
+    data = config.path("fixture")
+    fixture = data / "weights.npy"
+    metadata = read_json(data / "parent.json")
+    if metadata["model"] != config["model"]["repo"] or metadata["revision"] != config["model"]["revision"]:
+        raise ValueError("Fixture belongs to a different model revision")
+    if sha256_file(fixture) != metadata["sample_npy_sha256"]:
+        raise ValueError("Fixture checksum mismatch")
+    values = np.load(fixture, allow_pickle=False).astype(np.float64)
+    rows = list(measurements(values, config["fixture_study"]))
+    output = config.path("results") / "tv3"
     output.mkdir(parents=True, exist_ok=True)
     with (output / "lambda_sweep.csv").open("w", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=rows[0])
         writer.writeheader()
         writer.writerows(rows)
+    return rows
 
 
 if __name__ == "__main__":
