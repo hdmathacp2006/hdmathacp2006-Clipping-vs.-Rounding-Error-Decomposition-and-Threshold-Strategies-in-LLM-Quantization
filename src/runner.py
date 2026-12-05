@@ -316,6 +316,7 @@ class EvaluationStage:
             logits_positions_per_window=int(eval_cfg["logits_positions_per_window"]),
         )
         ref = evaluator.evaluate(reference=True, label="fp32_ref", batch_size=batch_size)
+        ref["inference_timing"] = qwen.inference_seconds(windows, eval_cfg)
         ref["windows_sha256"] = window_hash.hexdigest()
         results: dict[str, Any] = {"fp32_reference": ref}
         print_progress(
@@ -341,6 +342,7 @@ class EvaluationStage:
                     state_dict[k].copy_(v.to(device=device, dtype=state_dict[k].dtype))
             del restored
             eval_res = evaluator.evaluate(reference=False, label=key, batch_size=batch_size)
+            eval_res["inference_timing"] = qwen.inference_seconds(windows, eval_cfg)
             eval_res["delta_ppl"] = eval_res["ppl"] - ref["ppl"]
             eval_res["variant_bytes"] = variant_bytes
             results[key] = eval_res

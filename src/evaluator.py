@@ -146,6 +146,25 @@ class QwenModel:
         ).to(device)
         self.model.eval()
 
+    def inference_seconds(self, windows, settings):
+        import torch
+
+        selected = windows[:int(settings["timing_windows"])]
+        inputs = [torch.tensor([w.token_ids], dtype=torch.long, device=self.device) for w in selected]
+        if not inputs:
+            raise ValueError("Cannot time inference on empty windows")
+        samples = []
+        with torch.inference_mode():
+            for repeat in range(settings["warmup"] + settings["timing_repeats"]):
+                self.synchronize()
+                start = time.perf_counter()
+                for token_ids in inputs:
+                    self.model(input_ids=token_ids, use_cache=False)
+                self.synchronize()
+                if repeat >= settings["warmup"]:
+                    samples.append(time.perf_counter() - start)
+        return {"windows": len(inputs), "batch_size": 1, "seconds": samples}
+
     def forward(self, token_ids: Sequence[int]) -> np.ndarray:
         """Run a single no-grad forward pass and return float32 logits.
 

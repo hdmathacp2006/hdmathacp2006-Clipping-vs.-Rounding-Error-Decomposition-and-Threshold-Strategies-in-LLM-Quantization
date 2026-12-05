@@ -31,13 +31,20 @@ def compare(pair, settings):
     ref1, ref5 = [run["evaluation"]["fp32_reference"] for run in pair]
     if ref1["windows_sha256"] != ref5["windows_sha256"]:
         raise ValueError("Unmatched evaluation windows")
+    ref_docs1, ref_docs5 = [{d["doc_index"]: d for d in ref["doc_stats"]} for ref in (ref1, ref5)]
+    if ref_docs1.keys() != ref_docs5.keys():
+        raise ValueError("Unmatched FP32 documents")
+    for key, row in ref_docs1.items():
+        other = ref_docs5[key]
+        if row["tokens"] != other["tokens"] or not np.isclose(row["nll"], other["nll"], rtol=1e-6, atol=1e-8):
+            raise ValueError("Inconsistent FP32 baseline")
     docs1, docs5 = map(document_rows, pair)
-    if docs1.keys() != docs5.keys():
+    if docs1.keys() != docs5.keys() or docs1.keys() != ref_docs1.keys():
         raise ValueError("Unmatched document IDs")
     differences, tokens = [], []
     for key in sorted(docs1):
         a, b = docs1[key], docs5[key]
-        if a["tokens"] != b["tokens"]:
+        if a["tokens"] != b["tokens"] or a["tokens"] != ref_docs1[key]["tokens"]:
             raise ValueError("Unmatched token counts")
         differences.append(b["nll"] - a["nll"])
         tokens.append(a["tokens"])

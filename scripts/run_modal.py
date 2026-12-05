@@ -136,7 +136,7 @@ def lambda_gpu(weight: int, pilot: bool, run_id: str) -> dict:
     if (asset_manifest["model_revision"] != config["model"]["revision"]
             or asset_manifest["dataset_revision"] != config["dataset"]["revision"]):
         raise ValueError("Prepared assets differ from the configured revisions")
-    source = hashlib.sha256(Path(__file__).read_bytes())
+    source = hashlib.sha256()
     for path in sorted((config.root / "src").glob("*.py")):
         source.update(path.name.encode() + sha256_file(path).encode())
     with tempfile.TemporaryDirectory() as work:

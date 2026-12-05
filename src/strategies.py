@@ -165,10 +165,8 @@ class ClipWeightedHistogramMse(ClipStrategy):
         ThanhVien3.
 
     Minimizes ``lambda_clip * MSE_clip(c) + MSE_round(c)`` over ``B`` uniform
-    histogram bin edges in ``O(n + B)`` time using suffix sums. Setting
-    ``clip_weight > 1`` reflects the empirical LLM finding that clipping salient
-    tail weights degrades Perplexity much more severely per unit MSE than
-    zero-mean rounding noise.
+    histogram bin edges in ``O(n + B)`` time using suffix sums. A larger penalty favors
+    thresholds with smaller estimated tail loss.
     """
 
     name: str = "clip_weighted_hist"
