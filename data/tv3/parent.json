@@ -1,0 +1,17 @@
+{
+  "data_offsets": [
+    2090619136,
+    2101104896
+  ],
+  "dtype": "BF16",
+  "file": "qwen14b_k_proj_bf16.npy",
+  "model": "Qwen/Qwen3-14B-Base",
+  "revision": "0b0bd3732e2c374d483664439ea334928b65f304",
+  "sha256": "24ddef1fcff3f2ac6c4fc8690032c7484292007dbda293c3e3dadda210306444",
+  "shape": [
+    1024,
+    5120
+  ],
+  "shard": "model-00001-of-00008.safetensors",
+  "tensor": "model.layers.0.self_attn.k_proj.weight"
+}

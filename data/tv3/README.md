@@ -1,0 +1,1 @@
+weights.npy contains every 640th scalar starting at offset zero in the flattened BF16 parent tensor described by parent.json. Values are decoded to float32 exactly. The SHA-256 in parent.json identifies the full parent .npy, not this subset. Source: https://huggingface.co/Qwen/Qwen3-14B-Base/tree/0b0bd3732e2c374d483664439ea334928b65f304 . Apache-2.0 license included.
