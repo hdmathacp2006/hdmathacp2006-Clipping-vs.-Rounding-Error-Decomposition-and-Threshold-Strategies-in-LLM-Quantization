@@ -1,138 +1,64 @@
 # A3 · Cắt biên hay làm tròn?
 
-[Tài liệu bàn giao dự án và checklist theo rubric](PROJECT_HANDOFF.md).
+Nhóm 01 đo ảnh hưởng của cắt biên và làm tròn khi lượng tử hóa trọng số của Qwen3-1.7B-Base. Bốn cách chọn lưới lượng tử là MinMax, ACIQ-Laplace, Group128Asym và Group128 đối xứng. [Kết quả chính](results/a3/threshold_curves.png) thể hiện MSE theo ngưỡng, từng nguồn sai số và cực tiểu trên lưới đã đo.
 
-Nhóm 01 đo sai số lượng tử hóa trọng số của [Qwen3-1.7B-Base](https://huggingface.co/Qwen/Qwen3-1.7B-Base/tree/ea980cb0a6c2ae4b936e82123acc929f1cec04c1). Hình chính của thí nghiệm TV3 là [đường cong MSE theo ngưỡng INT4](results/tv3/threshold_curve.png). Cực tiểu trên lưới phân vị nằm tại P99,5 của 8.192 trọng số lấy từ lớp 0, k_proj.
+## Chạy lại trên Windows PowerShell
 
-## Chạy lại từ đầu bằng Windows PowerShell
-
-Chạy từng khối theo thứ tự. Kiểm tra lỗi trước khi chuyển sang bước tiếp theo. Các lệnh dưới đây gọi trực tiếp Python trong `.venv`, nên không cần chạy `Activate.ps1`.
-
-### 1. Kiểm tra công cụ, clone repo và cài gói CPU
-
-Mở PowerShell. Cần **Git for Windows** và **Python 3.12 kèm Python Launcher**. Nếu `git --version` hoặc `py -3.12 --version` báo lỗi, cài công cụ tương ứng rồi mở lại PowerShell. Dùng thư mục clone mới khi muốn chạy lại từ đầu.
+Tại thư mục repo, chạy các lệnh sau. Python 3.12 hoặc 3.13 có thể dùng cho các gói đã ghim.
 
 ```powershell
-git --version
-py -3.12 --version
-
-$repoDir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'a3-qwen17b-repro'
-git clone --branch main https://github.com/hdmathacp2006/hdmathacp2006-Clipping-vs.-Rounding-Error-Decomposition-and-Threshold-Strategies-in-LLM-Quantization.git "$repoDir"
-if ($LASTEXITCODE -ne 0) { throw 'Clone thất bại. Kiểm tra quyền truy cập hoặc chọn thư mục mới.' }
-Set-Location -LiteralPath "$repoDir"
-git rev-parse HEAD
-
 py -3.12 -m venv .venv
-if ($LASTEXITCODE -ne 0) { throw 'Không tạo được môi trường Python 3.12.' }
-$python = Join-Path (Get-Location).Path '.venv\Scripts\python.exe'
-& $python -m pip install -r requirements.txt
-if ($LASTEXITCODE -ne 0) { throw 'Cài gói CPU thất bại.' }
+$Python = '.\.venv\Scripts\python.exe'
+& $Python -m pip install -r requirements.txt
+& $Python -m pytest -q
+& $Python scripts/run_all.py --config config.yaml
 ```
 
-### 2. Kiểm thử và sinh bảng CPU
+Sau khi cài gói, lệnh kiểm thử và lệnh chạy lại dùng dữ liệu local. Lượt xác minh benchmark đầy đủ trên máy Windows mất khoảng 4 phút, gồm khởi tạo tiến trình riêng cho từng cỡ mẫu. Cỡ lớn nhất dùng gần 1 GiB RAM cho các mảng Python/NumPy. Trên máy ít RAM, giảm `analysis.complexity_sizes` và ghi lại cấu hình nếu so kết quả.
+
+Lệnh chạy lại sinh [bảng kết quả 7 cột](results/ket_qua.csv), [bảng trích báo cáo](results/bang_bao_cao.md), đường quét, thí nghiệm nghịch, khoảng tin cậy và độ dốc log–log. Để so hai lượt, bỏ hai cột thời gian và RSS trước khi đối chiếu. Các số dấu phẩy động rất gần 0 có thể lệch ở vài bit cuối giữa nền tảng do thứ tự cộng.
+
+## Chạy Modal khi cần ma trận mới
+
+Chuẩn bị một lần cho tài khoản và volume:
 
 ```powershell
-& $python -m pytest -q
-if ($LASTEXITCODE -ne 0) { throw 'Kiểm thử thất bại.' }
-& $python scripts/run_all.py --config config.yaml
-if ($LASTEXITCODE -ne 0) { throw 'Pipeline CPU thất bại.' }
-
-Get-Content .\results\ket_qua.csv -TotalCount 5
-Get-ChildItem .\results\tv3
+$Python = '.\.venv\Scripts\python.exe'
+& $Python -m pip install modal
+& $Python -m modal setup
+& $Python -m modal run 'scripts/run_modal.py::main' --run-id a3-assets --stage prepare
 ```
 
-Pipeline dùng dữ liệu có sẵn trong repo, có phép đo lại thời gian theo cấu hình và máy sử dụng. Kết quả ở [`results/ket_qua.csv`](results/ket_qua.csv) và [`results/tv3/`](results/tv3). Nếu chỉ cần tái lập phần CPU, có thể dừng ở đây.
-
-### 3. Đăng nhập Modal và chuẩn bị dữ liệu
-
-Cần tài khoản Modal có quyền chạy A100-80GB. GPU có thể phát sinh phí ngay từ pilot. Lệnh `prepare` tải checkpoint Qwen3-1.7B-Base và WikiText vào volume của tài khoản Modal.
+Chạy pilot và kiểm kết quả trước khi chạy full. Dùng cùng run ID cho hai stage, hai thư mục kết quả được quản lý riêng.
 
 ```powershell
-& $python -m pip install modal==1.5.3
-if ($LASTEXITCODE -ne 0) { throw 'Cài Modal CLI thất bại.' }
-& $python -m modal setup
-if ($LASTEXITCODE -ne 0) { throw 'Thiết lập tài khoản Modal thất bại.' }
-
-$runId = 'tv3-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
-$pairDir = Join-Path 'data\saved_runs\lambda_pair' $runId
-Write-Host "Run ID: $runId"
-& $python -m modal run 'scripts/run_modal.py::main' --run-id $runId --stage prepare
-if ($LASTEXITCODE -ne 0) { throw 'Chuẩn bị dữ liệu trên Modal thất bại.' }
+$Python = '.\.venv\Scripts\python.exe'
+$RunId = 'a3-final-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+& $Python -m modal run 'scripts/run_modal.py::matrix' --run-id $RunId --stage pilot
+& $Python scripts/run_all.py --config config.yaml
+Import-Csv "results/matrix/$RunId/pilot/format_comparison.csv" | Format-Table
+& $Python -m modal run 'scripts/run_modal.py::matrix' --run-id $RunId --stage full
+& $Python scripts/run_all.py --config config.yaml
+Import-Csv "results/matrix/$RunId/full/format_comparison.csv" | Format-Table
 ```
 
-### 4. Chạy pilot rồi chạy đầy đủ
+Ma trận dùng cùng checkpoint, tài liệu và cửa sổ cho FP32, FP16 lưu trữ, BF16 lưu trữ và cả bốn cách lượng tử INT4/INT8. Mỗi lượt ghi loại GPU, phiên bản gói, byte tệp và thời gian khôi phục trọng số. Thời gian forward mô tả suy luận bằng tensor đã khôi phục về FP32.
 
-Mỗi lệnh `lambda_pair` chạy INT4 hai lần, lần lượt với λ=1 và λ=5. Pilot vẫn quét cả 196 ma trận và chỉ đánh giá trên một phần nhỏ WikiText. Dùng cùng checkout, cấu hình và run ID cho cả hai giai đoạn.
+## Báo cáo và đóng gói
+
+- [Báo cáo PDF](report/bao_cao.pdf), [nguồn Markdown](report/bao_cao.md), [dự đoán](report/du_doan.md), [phân công](report/phan_cong.md) và [bàn giao kỹ thuật](PROJECT_HANDOFF.md).
+- Các snapshot dưới `data/saved_runs/` được giữ nguyên byte để kiểm SHA-256. [Nguồn dữ liệu và giấy phép](data/SOURCE_AND_LICENSE.md).
+- Lệnh đóng gói tạo file `doan-A3-01.zip` cạnh repo, chứa thư mục gốc `doan-A3-01/`.
 
 ```powershell
-& $python -m modal run 'scripts/run_modal.py::lambda_pair' --run-id $runId --stage pilot
-if ($LASTEXITCODE -ne 0) { throw 'Pilot thất bại. Xem mục chạy tiếp bên dưới.' }
-& $python -m scripts.analyze_pair "$pairDir" --stage pilot
-if ($LASTEXITCODE -ne 0) { throw 'Pilot không ghép được dữ liệu đánh giá.' }
+& '.\.venv\Scripts\python.exe' scripts/package_submission.py
 ```
 
-Chạy khối sau khi pilot ghép được khóa tài liệu, cửa sổ, số token và đối chứng FP32.
+
+Để xuất lại PDF sau khi cập nhật số liệu, cài thêm `Markdown` rồi chạy trình xuất với Chrome hiện có. Bước xuất PDF độc lập với bài kiểm tái lập CPU.
 
 ```powershell
-& $python -m modal run 'scripts/run_modal.py::lambda_pair' --run-id $runId --stage full
-if ($LASTEXITCODE -ne 0) { throw 'Lượt đầy đủ thất bại. Xem mục chạy tiếp bên dưới.' }
-& $python -m scripts.analyze_pair "$pairDir" --stage full
-if ($LASTEXITCODE -ne 0) { throw 'Hai lượt đầy đủ không ghép được.' }
-& $python scripts/run_all.py --config config.yaml
-if ($LASTEXITCODE -ne 0) { throw 'Tái sinh bảng kết quả thất bại.' }
-
-Get-ChildItem -LiteralPath "$pairDir"
-Get-Content ".\results\tv3\$runId\full\uncertainty_ci.csv"
-Get-Content ".\results\tv3\$runId\full\sensitivity_and_budget.csv"
+$Python = '.\.venv\Scripts\python.exe'
+& $Python -m pip install Markdown
+& $Python scripts/render_report.py --browser 'C:\Program Files\Google\Chrome\Application\chrome.exe'
 ```
-
-Hai JSON và manifest có SHA-256 nằm trong `$pairDir`. `uncertainty_ci.csv` ghi chênh NLL/token giữa λ=5 và λ=1 cùng CI 95% theo tài liệu. `sensitivity_and_budget.csv` ghi perplexity, thời gian forward, dung lượng tệp và GPU-function hours cho mỗi lượt. Chi phí hóa đơn lấy từ Modal.
-
-### Chạy tiếp sau khi đóng PowerShell hoặc gián đoạn
-
-Mở PowerShell tại repo đã clone. Thay giá trị mẫu của `$runId` bằng mã in ở bước 3 và chọn đúng `pilot` hoặc `full`.
-
-```powershell
-Set-Location -LiteralPath (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'a3-qwen17b-repro')
-$python = Join-Path (Get-Location).Path '.venv\Scripts\python.exe'
-$runId = 'tv3-YYYYMMDD-HHMMSS'
-$stage = 'full'
-$pairDir = Join-Path 'data\saved_runs\lambda_pair' $runId
-
-Get-ChildItem -LiteralPath "$pairDir" -ErrorAction SilentlyContinue
-```
-
-Nếu mới có JSON của λ=1, chạy tiếp λ=5. Nếu mới có JSON của λ=5, thay `--weight 5` bằng `--weight 1`. Nếu chưa có JSON nào ở giai đoạn đang xét, bỏ tham số `--weight` để chạy cả cặp. Nếu đã có cả hai JSON và manifest, chạy trực tiếp lệnh phân tích. Dùng run ID mới cho một phép chạy mới hoàn toàn.
-
-```powershell
-& $python -m modal run 'scripts/run_modal.py::lambda_pair' --run-id $runId --stage $stage --weight 5
-if ($LASTEXITCODE -ne 0) { throw 'Chạy tiếp trên Modal thất bại.' }
-& $python -m scripts.analyze_pair "$pairDir" --stage $stage
-```
-
-## Đọc kết quả đúng phạm vi
-
-* Dòng fixture của TV3 đo **MSE trên trọng số**. Dòng WikiText có chữ archived tổng hợp 11 cấu hình đã lưu và đã kiểm SHA-256. Với dữ liệu cũ, elapsed time gồm cả công việc của evaluator; variant_bytes chỉ phản ánh tệp biến thể đã ghi. Baseline FP32 thiếu số byte trong snapshot cũ. Các cột trống biểu thị chưa có phép đo tương ứng.
-* Lượt Modal mới ghi thời gian forward riêng và dung lượng toàn bộ trọng số bằng byte của tệp thực. INT4 gồm tệp biến thể và phần trọng số chưa lượng tử hóa. Suy luận dùng trọng số đã giải lượng tử sang FP32. Các file trọng số tạm nằm trong worker; JSON chứa kích thước đã đo.
-* [Phân công](report/phan_cong.md) ghi các phần đang chờ người phụ trách. CPU chạy đủ bốn chiến lược trên fixture và sinh lại kết quả cấp mô hình từ snapshot đã lưu. Ma trận GPU có lệnh riêng bên dưới.
-* [Chuẩn bị bảo vệ TV3](report/bao_ve_tv3.md) và [nguồn dữ liệu](data/SOURCE_AND_LICENSE.md).
-
-## Chạy ma trận bốn chiến lược trên Modal
-
-Từ checkout đã cài CPU và Modal trong PowerShell, dùng một run ID mới. Ma trận chạy bốn chiến lược ở INT4 và INT8, FP16 lưu trữ, cùng một tham chiếu FP32. Pilot giới hạn cửa sổ đánh giá. Chạy full sau khi pilot thành công.
-
-```powershell
-$python = '.\.venv\Scripts\python.exe'
-$runId = 'a3-matrix-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
-& $python -m modal run 'scripts/run_modal.py::main' --run-id $runId --stage prepare
-if ($LASTEXITCODE -ne 0) { throw 'Chuẩn bị Modal thất bại.' }
-& $python -m modal run 'scripts/run_modal.py::matrix' --run-id $runId --stage pilot
-if ($LASTEXITCODE -ne 0) { throw 'Pilot thất bại.' }
-& $python -m modal run 'scripts/run_modal.py::matrix' --run-id $runId --stage full
-if ($LASTEXITCODE -ne 0) { throw 'Lượt đầy đủ thất bại.' }
-& $python scripts/run_all.py --config config.yaml
-if ($LASTEXITCODE -ne 0) { throw 'Sinh báo cáo thất bại.' }
-Get-Content ".\results\matrix\$runId\full\format_comparison.csv"
-```
-
-Snapshot ma trận nằm trong `data/saved_runs/matrix/<run-id>/<stage>/`. Cặp lambda đã xác minh vẫn được đọc riêng. Báo cáo nguồn ở [report/bao_cao.md](report/bao_cao.md).
