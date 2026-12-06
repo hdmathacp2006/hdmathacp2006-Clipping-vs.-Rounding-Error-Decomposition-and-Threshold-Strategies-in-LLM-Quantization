@@ -1,0 +1,5 @@
+case,method,n,unit_roundoff,machine_epsilon,max_finite,max_abs_input,total_overflow,changed,mse_finite,max_abs_error_finite,max_bound_fraction,bound_violations
+fixture,float16_storage,8192,0.00048828125,0.0009765625,65504,0.28515625,0,1,6.77626357803e-21,7.45058059692e-09,0.25,0
+fixture,bfloat16_storage,8192,0.00390625,0.0078125,3.38953138925e+38,0.28515625,0,0,0,0,0,0
+stress,float16_storage,7,0.00048828125,0.0009765625,65504,65536,1,3,3.97364299983e-08,0.00048828125,1,0
+stress,bfloat16_storage,7,0.00390625,0.0078125,3.38953138925e+38,65536,0,3,146.2857165,32,0.996108949416,0
