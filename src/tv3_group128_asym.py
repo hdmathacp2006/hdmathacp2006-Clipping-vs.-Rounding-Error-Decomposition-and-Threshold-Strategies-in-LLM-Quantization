@@ -1,4 +1,4 @@
-"""Group-wise G=128 asymmetric MinMax quantization (zero clipping, 16 levels at INT4)."""
+"""ThanhVien3 strategy: group-wise G=128 asymmetric quantization with integer zero-point."""
 from __future__ import annotations
 
 from typing import Any
@@ -10,11 +10,14 @@ from src.strategy_base import ClipStrategy, ThresholdRequest
 
 
 class Group128Asym(ClipStrategy):
-    """Group-wise asymmetric MinMax quantization with ``(scale, min)`` per group.
+    """Group-wise asymmetric MinMax quantization with ``(scale, zero_point)`` per group.
 
-    Eliminates symmetric range waste on skewed 128-element blocks and unlocks all
-    ``2^b`` quantization levels (15 intervals at INT4 instead of 14) while keeping
-    ``mse_clip == 0`` so outlier weights remain unclipped.
+    Owner:
+        ThanhVien3.
+
+    Eliminates symmetric range waste on skewed 128-element blocks, unlocks all
+    ``2^b`` quantization levels (15 intervals at INT4 instead of 14), and uses
+    an integer zero-point ``z_g`` so ``0.0`` is preserved exactly.
     """
 
     name: str = "group128_asym"
@@ -25,7 +28,7 @@ class Group128Asym(ClipStrategy):
         """Initialize the group-wise asymmetric quantizer.
 
         Args:
-            group_size: Number of contiguous elements sharing one ``(scale, min)`` pair.
+            group_size: Number of contiguous elements sharing one ``(scale, zero_point)`` pair.
         """
         if group_size < 8:
             raise ValueError(f"group_size must be >= 8, got {group_size}.")

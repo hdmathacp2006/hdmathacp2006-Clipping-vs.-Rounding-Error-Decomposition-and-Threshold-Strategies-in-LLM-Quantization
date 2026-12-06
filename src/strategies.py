@@ -3,24 +3,22 @@
 Each team member owns one isolated module under ``src/``:
     - ``src/tv1_minmax.py``: ``MinMax`` (ThanhVien1)
     - ``src/tv2_aciq.py``: ``AciqLaplace`` (ThanhVien2)
-    - ``src/group128_asym.py``: ``Group128Asym`` (ThanhVien3)
+    - ``src/tv3_group128_asym.py``: ``Group128Asym`` (ThanhVien3)
     - ``src/tv4_group128.py``: ``Group128Quant`` (ThanhVien4)
 """
 from __future__ import annotations
 
 from typing import Any
 
-from src.group128_asym import Group128Asym
 from src.strategy_base import ClipStrategy, ThresholdRequest
 from src.tv1_minmax import MinMax
 from src.tv2_aciq import AciqLaplace
-from src.tv3_clip_hist import ClipWeightedHistogramMse
+from src.tv3_group128_asym import Group128Asym
 from src.tv4_group128 import Group128Quant
 
 __all__ = [
     "AciqLaplace",
     "ClipStrategy",
-    "ClipWeightedHistogramMse",
     "Group128Asym",
     "Group128Quant",
     "MinMax",
@@ -53,3 +51,11 @@ def build_all_strategies(quant_cfg: dict[str, Any]) -> dict[str, ClipStrategy]:
         Group128Asym.name: Group128Asym(group_size=group_size),
         Group128Quant.name: Group128Quant(group_size=group_size),
     }
+
+
+def __getattr__(name: str) -> Any:
+    if name == "ClipWeightedHistogramMse":
+        from src.tv3_studies import ClipWeightedHistogramMse
+
+        return ClipWeightedHistogramMse
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
