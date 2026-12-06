@@ -53,10 +53,6 @@ class ArrayOps(Protocol):
         """Map integer codes back to float64 reconstructed values."""
         ...
 
-    def abs_quantiles(self, values: Any, probs: Sequence[float]) -> tuple[float, ...]:
-        """Compute quantiles of ``|values|`` at probabilities ``probs``."""
-        ...
-
     def abs_histogram(
         self,
         values: Any,
@@ -160,22 +156,6 @@ class NumpyOps:
             Float64 reconstructed array.
         """
         return np.asarray(codes, dtype=np.float64) * float(scale)
-
-    def abs_quantiles(self, values: Any, probs: Sequence[float]) -> tuple[float, ...]:
-        """Compute linear-interpolated quantiles of ``|values|``.
-
-        Args:
-            values: Numeric array.
-            probs: Sequence of probabilities in ``[0, 1]``.
-
-        Returns:
-            Tuple of float64 quantile thresholds.
-        """
-        abs_arr = np.abs(np.asarray(values, dtype=np.float64).ravel())
-        if abs_arr.size == 0:
-            return tuple(0.0 for _ in probs)
-        qs = np.quantile(abs_arr, list(probs), method="linear")
-        return tuple(float(v) for v in np.atleast_1d(qs))
 
     def abs_histogram(
         self,
@@ -358,33 +338,6 @@ class TorchOps:
         import torch
 
         return codes.to(dtype=torch.float64) * float(scale)
-
-    def abs_quantiles(self, values: Any, probs: Sequence[float]) -> tuple[float, ...]:
-        """Compute exact linear-interpolated quantiles of ``|values|`` in PyTorch.
-
-        Args:
-            values: Input ``torch.Tensor``.
-            probs: Sequence of probabilities in ``[0, 1]``.
-
-        Returns:
-            Tuple of float64 quantile thresholds.
-        """
-        import torch
-
-        abs_t = torch.abs(values.detach().to(dtype=torch.float64).reshape(-1))
-        n = int(abs_t.numel())
-        if n == 0:
-            return tuple(0.0 for _ in probs)
-        sorted_t, _ = torch.sort(abs_t)
-        results: list[float] = []
-        for p in probs:
-            pos = float(p) * (n - 1)
-            lo = int(math.floor(pos))
-            hi = int(math.ceil(pos))
-            frac = pos - lo
-            val = float(sorted_t[lo].item()) * (1.0 - frac) + float(sorted_t[hi].item()) * frac
-            results.append(val)
-        return tuple(results)
 
     def abs_histogram(
         self,

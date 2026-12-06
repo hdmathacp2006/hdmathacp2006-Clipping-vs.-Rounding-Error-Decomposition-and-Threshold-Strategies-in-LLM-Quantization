@@ -88,19 +88,6 @@ class SnapshotStore:
         }
         return write_json(self.snapshot_dir / "manifest.json", manifest)
 
-    def load_verified(self) -> dict[str, Any]:
-        """Verify SHA-256 integrity of a snapshot directory and load all JSON files.
-
-        Returns:
-            Mapping from filename stem to parsed JSON payload.
-        """
-        manifest = read_json(self.snapshot_dir / "manifest.json")
-        verify_inventory(self.snapshot_dir, manifest["files"])
-        loaded: dict[str, Any] = {}
-        for filename in manifest["files"]:
-            loaded[Path(filename).stem] = read_json(self.snapshot_dir / filename)
-        return loaded
-
 
 class WeightSweeper:
     """Sweep all clipping strategies across a stream of weight tensors in float64."""

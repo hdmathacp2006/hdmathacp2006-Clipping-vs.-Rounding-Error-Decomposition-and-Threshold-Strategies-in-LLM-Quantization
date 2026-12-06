@@ -1,57 +1,12 @@
-"""Symmetric uniform quantization, IEEE-754 format specs, and error decomposition."""
+"""Symmetric & asymmetric uniform quantization and orthogonal MSE decomposition."""
 from __future__ import annotations
 
-from pathlib import Path
 from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 
 from src.core.ops import ArrayOps, ops_for
-
-
-@dataclass(frozen=True, slots=True)
-class FormatSpec:
-    """Numerical precision specification for floating-point and integer formats.
-
-    Attributes:
-        name: Canonical format name (e.g. ``FP32``, ``BF16``, ``INT8``, ``INT4``).
-        bits: Storage bit-width per scalar element.
-        mantissa_bits: Significand bits (0 for integer formats).
-        eps_mach: Machine epsilon or half-step resolution indicator.
-        max_representable: Maximum finite representable magnitude.
-    """
-
-    name: str
-    bits: int
-    exponent_bits: int
-    mantissa_bits: int
-    eps_mach: float
-    max_representable: float
-
-    def to_row(self) -> dict[str, Any]:
-        """Serialize format metadata into a flat CSV-compatible dictionary.
-
-        Returns:
-            Dictionary of format specifications.
-        """
-        return {
-            "format": self.name,
-            "bits": self.bits,
-            "exponent_bits": self.exponent_bits,
-            "mantissa_bits": self.mantissa_bits,
-            "eps_mach": self.eps_mach,
-            "max_representable": self.max_representable,
-        }
-
-
-FORMAT_SPECS: tuple[FormatSpec, ...] = (
-    FormatSpec("FP32", 32, 8, 23, float(np.finfo(np.float32).eps), float(np.finfo(np.float32).max)),
-    FormatSpec("FP16", 16, 5, 10, float(np.finfo(np.float16).eps), float(np.finfo(np.float16).max)),
-    FormatSpec("BF16", 16, 8, 7, float(2.0**-7), float(3.3895313892515355e38)),
-    FormatSpec("INT8", 8, 0, 0, float(1.0 / 127.0), 127.0),
-    FormatSpec("INT4", 4, 0, 0, float(1.0 / 7.0), 7.0),
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -195,21 +150,34 @@ def qmax_for_bits(bits: int) -> int:
     return (1 << (bits - 1)) - 1
 
 
-def bf16_to_float64(raw_u16: np.ndarray) -> np.ndarray:
-    """Decode raw ``uint16`` BF16 bit patterns into exact IEEE-754 ``float64``.
+def _group_breakdown_torch(flat: Any, clipped_flat: Any, restored_flat: Any) -> ErrorBreakdown:
+    clipping = flat - clipped_flat
+    rounding = clipped_flat - restored_flat
+    total = flat - restored_flat
+    return ErrorBreakdown(
+        int(flat.numel()),
+        float(clipping.square().sum().item()),
+        float(rounding.square().sum().item()),
+        float((2.0 * (clipping * rounding)).sum().item()),
+        float(total.square().sum().item()),
+        int((flat != clipped_flat).sum().item()),
+    )
 
-    Args:
-        raw_u16: NumPy array of ``uint16`` BF16 bit patterns.
 
-    Returns:
-        Decoded ``float64`` NumPy array with identical shape.
-    """
-    u32 = raw_u16.astype(np.uint32) << np.uint32(16)
-    return u32.view(np.float32).astype(np.float64)
-
-
-def load_fixture_tensor(fixture_dir: Any) -> np.ndarray:
-    return np.load(Path(fixture_dir) / "weights.npy", allow_pickle=False).astype(np.float64)
+def _group_breakdown_numpy(
+    flat: np.ndarray, clipped_flat: np.ndarray, restored_flat: np.ndarray
+) -> ErrorBreakdown:
+    clipping = flat - clipped_flat
+    rounding = clipped_flat - restored_flat
+    total = flat - restored_flat
+    return ErrorBreakdown(
+        int(flat.size),
+        float(np.sum(clipping**2)),
+        float(np.sum(rounding**2)),
+        float(2.0 * np.sum(clipping * rounding)),
+        float(np.sum(total**2)),
+        int(np.count_nonzero(flat != clipped_flat)),
+    )
 
 
 def quantize_tensor(
@@ -240,30 +208,6 @@ def quantize_tensor(
     )
     breakdown = ErrorBreakdown(n, s_clip, s_round, s_cross, s_total, n_clipped)
     return QuantResult(bits, float(threshold), scale, codes, restored, breakdown)
-
-
-def quantize_per_channel(
-    matrix: np.ndarray,
-    bits: int,
-    thresholds: np.ndarray,
-) -> ErrorBreakdown:
-    """Quantize a 2D weight matrix row-by-row (per-output-channel) in float64.
-
-    Args:
-        matrix: 2D float64 matrix of shape ``(out_features, in_features)``.
-        bits: Target integer bit-width.
-        thresholds: 1D array of positive thresholds of length ``out_features``.
-
-    Returns:
-        Aggregated ``ErrorBreakdown`` summed across all output channels.
-    """
-    arr = np.asarray(matrix, dtype=np.float64)
-    if arr.ndim != 2 or len(thresholds) != arr.shape[0]:
-        raise ValueError("Per-channel quantization requires 2D matrix and one threshold per row.")
-    total = ErrorBreakdown.empty()
-    for row, c in zip(arr, thresholds, strict=True):
-        total = total + quantize_tensor(row, bits=bits, threshold=float(c)).breakdown
-    return total
 
 
 def quantize_groupwise_torch(
@@ -304,23 +248,7 @@ def quantize_groupwise_torch(
 
     clipped_flat = clipped_groups.reshape(-1)[:count]
     restored_flat = restored.reshape(-1)
-    if thresholds is None:
-        sum_clip = 0.0
-        sum_round = float((flat - restored_flat).square().sum().item())
-        sum_cross = 0.0
-        sum_total = sum_round
-        clipped_count = 0
-    else:
-        clipping = flat - clipped_flat
-        rounding = clipped_flat - restored_flat
-        total = flat - restored_flat
-        sum_clip = float(clipping.square().sum().item())
-        sum_round = float(rounding.square().sum().item())
-        sum_cross = float((2.0 * (clipping * rounding)).sum().item())
-        sum_total = float(total.square().sum().item())
-        clipped_count = int((flat != clipped_flat).sum().item())
-
-    breakdown = ErrorBreakdown(count, sum_clip, sum_round, sum_cross, sum_total, clipped_count)
+    breakdown = _group_breakdown_torch(flat, clipped_flat, restored_flat)
     result = QuantResult(
         bits,
         float(thresh_tensor.mean().item()),
@@ -374,17 +302,7 @@ def quantize_groupwise_numpy(
     codes = group_codes.ravel()[:count].reshape(original.shape)
     restored = (group_codes * scales[:, None]).ravel()[:count].reshape(original.shape)
     clipped_values = clipped.ravel()[:count]
-    clipping = flat - clipped_values
-    rounding = clipped_values - restored.ravel()
-    total = flat - restored.ravel()
-    breakdown = ErrorBreakdown(
-        count,
-        float(np.sum(clipping**2)),
-        float(np.sum(rounding**2)),
-        float(2 * np.sum(clipping * rounding)),
-        float(np.sum(total**2)),
-        int(np.count_nonzero(flat != clipped_values)),
-    )
+    breakdown = _group_breakdown_numpy(flat, clipped_values, restored.ravel())
     return (
         QuantResult(bits, float(thresh_arr.mean()), float(scales.mean()), codes, restored, breakdown),
         scales,
@@ -452,18 +370,7 @@ def quantize_groupwise_asym_torch(
     restored = restored_groups.reshape(-1)[:count].reshape(original.shape)
 
     clipped_flat = clipped_groups.reshape(-1)[:count]
-    restored_flat = restored.reshape(-1)
-    clipping = flat - clipped_flat
-    rounding = clipped_flat - restored_flat
-    total = flat - restored_flat
-    breakdown = ErrorBreakdown(
-        count,
-        float(clipping.square().sum().item()),
-        float(rounding.square().sum().item()),
-        float((2.0 * (clipping * rounding)).sum().item()),
-        float(total.square().sum().item()),
-        int((flat != clipped_flat).sum().item()),
-    )
+    breakdown = _group_breakdown_torch(flat, clipped_flat, restored.reshape(-1))
     result = QuantResult(
         bits,
         float((0.5 * span).mean().item()),
@@ -516,18 +423,7 @@ def quantize_groupwise_asym_numpy(
     restored = restored_groups.ravel()[:count].reshape(original.shape)
 
     clipped_flat = clipped_groups.ravel()[:count]
-    restored_flat = restored.ravel()
-    clipping = flat - clipped_flat
-    rounding = clipped_flat - restored_flat
-    total = flat - restored_flat
-    breakdown = ErrorBreakdown(
-        count,
-        float(np.sum(clipping**2)),
-        float(np.sum(rounding**2)),
-        float(2.0 * np.sum(clipping * rounding)),
-        float(np.sum(total**2)),
-        int(np.count_nonzero(flat != clipped_flat)),
-    )
+    breakdown = _group_breakdown_numpy(flat, clipped_flat, restored.ravel())
     result = QuantResult(
         bits,
         float(np.mean(0.5 * span)),

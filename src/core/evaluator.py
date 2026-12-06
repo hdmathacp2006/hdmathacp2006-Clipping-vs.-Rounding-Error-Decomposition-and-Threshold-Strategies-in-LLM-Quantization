@@ -27,16 +27,7 @@ class TokenWindow:
     window_index: int
     token_ids: tuple[int, ...]
     scored_start: int
-
     doc_start: int = 0
-
-    def scored_positions(self) -> tuple[int, ...]:
-        """Return all token indices scored within this window.
-
-        Returns:
-            Tuple of integer token positions ``range(scored_start, len(token_ids))``.
-        """
-        return tuple(range(self.scored_start, len(self.token_ids)))
 
 
 def build_windows(

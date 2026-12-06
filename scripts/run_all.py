@@ -7,11 +7,11 @@ sys.path.insert(0, str(ROOT))
 
 from scripts.plot_lambda import plot
 from scripts.study_lambda import run
-from src.experiments.a3_suite import reversal_study, run_a3
 from src.core.config import Config
 from src.core.io import save_table
-from src.experiments.reporting import archived_formats, group_asym_results, matrix_results, write_figures
-from src.experiments.stats import run_cpu_studies
+from src.experiments.a3_suite import A3ExperimentSuite
+from src.experiments.reporting import ResultReporter
+from src.experiments.stats import ComplexityBenchmark
 
 
 def main():
@@ -21,10 +21,10 @@ def main():
     folder = config.path("results")
     rows = run(config)
     plot(folder / "tv3")
-    methods = run_a3(config)
-    reversal_study(config)
-    run_cpu_studies(config)
-    write_figures(folder / "tv3")
+    methods = A3ExperimentSuite(config).run_all()
+    ComplexityBenchmark(config).run()
+    reporter = ResultReporter(config)
+    reporter.write_figures(folder / "tv3")
     main_rows = [
         dict(phuong_an=f'{r["method"]}@{r["parameter"]}/INT{r["bits"]}',
              bai_toan=f'Qwen3-1.7B-Base/k_proj/{r["case"]}', kich_co=r["n"],
@@ -38,9 +38,9 @@ def main():
              ghi_chu=f'{config.owner_for(r["method"])}; c={r["threshold"]}; weight MSE')
         for r in methods
     )
-    main_rows.extend(archived_formats(config))
-    main_rows.extend(matrix_results(config))
-    main_rows.extend(group_asym_results(config))
+    main_rows.extend(reporter.collect_archived())
+    main_rows.extend(reporter.collect_matrix())
+    main_rows.extend(reporter.collect_group_asym())
     from scripts.analyze_pair import analyze
     pairs = config.path("snapshots") / "lambda_pair"
     for manifest in sorted(pairs.glob("*/*-manifest.json")):

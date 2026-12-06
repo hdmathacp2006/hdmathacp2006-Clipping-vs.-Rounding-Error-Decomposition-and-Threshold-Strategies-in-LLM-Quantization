@@ -41,6 +41,40 @@ class ResultReporter:
                 ),
             }
 
+    def _emit_eval_table(self, run: dict[str, Any], stage: str, subdir: str) -> Iterator[dict[str, Any]]:
+        """Save per-run ``format_comparison.csv`` and yield ``ket_qua.csv`` rows."""
+        rows: list[dict[str, Any]] = []
+        for name, evaluation in run["evaluation"].items():
+            errors = run["sweep"].get(name, {})
+            row = {
+                "method": name,
+                "run_id": run["run_id"],
+                "stage": stage,
+                "tokens": evaluation["total_tokens"],
+                "ppl": evaluation["ppl"],
+                "nll_per_token": evaluation["total_nll"] / evaluation["total_tokens"],
+                "logits_l2": evaluation["logits_l2"],
+                "inference_seconds": float(np.median(evaluation["inference_timing"]["seconds"])),
+                "model_weight_bytes": evaluation["model_weight_bytes"],
+                "mse_clip": errors.get("mse_clip", ""),
+                "mse_round": errors.get("mse_round", ""),
+                "mse_total": errors.get("mse_total", ""),
+            }
+            rows.append(row)
+            yield {
+                "phuong_an": name,
+                "bai_toan": f"WikiText-2/{subdir}/{row['run_id']}/{stage}",
+                "kich_co": row["tokens"],
+                "sai_so": row["logits_l2"],
+                "thoi_gian_s": row["inference_seconds"],
+                "bo_nho_byte": row["model_weight_bytes"],
+                "ghi_chu": f"{self.config.owner_for(name)}; PPL={row['ppl']}; sampled logits L2",
+            }
+        save_table(
+            self.config.path("results") / subdir / run["run_id"] / stage / "format_comparison.csv",
+            rows,
+        )
+
     def collect_matrix(self) -> Iterator[dict[str, Any]]:
         """Validate GPU matrix snapshots and emit ``ket_qua.csv`` & per-run CSV rows."""
         for manifest_path in sorted(self.config.path("snapshots").glob("matrix/*/*/manifest.json")):
@@ -56,50 +90,19 @@ class ResultReporter:
 
             evaluations = run["evaluation"]
             run_owners = run["config"].get("owners", self.config["owners"])
-            checks = {
+            expected = {
                 f"{method}_int{bits}"
                 for method in run_owners
                 for bits in run["config"]["quantization"]["bits"]
-            }
-            expected = checks | {"float16_storage", "fp32_reference"}
+            } | {"float16_storage", "fp32_reference"}
             if set(evaluations) != expected:
                 raise ValueError(f"Missing or unexpected matrix modes: {set(evaluations) ^ expected}")
 
-            reference = evaluations["fp32_reference"]
-            doc_tokens = [(d["doc_index"], d["tokens"]) for d in reference["doc_stats"]]
-            rows: list[dict[str, Any]] = []
+            doc_tokens = [(d["doc_index"], d["tokens"]) for d in evaluations["fp32_reference"]["doc_stats"]]
             for name, evaluation in evaluations.items():
                 if [(d["doc_index"], d["tokens"]) for d in evaluation["doc_stats"]] != doc_tokens:
                     raise ValueError(f"Unmatched document tokens for {name}")
-                errors = run["sweep"].get(name, {})
-                row = {
-                    "method": name,
-                    "run_id": run["run_id"],
-                    "stage": stage,
-                    "tokens": evaluation["total_tokens"],
-                    "ppl": evaluation["ppl"],
-                    "nll_per_token": evaluation["total_nll"] / evaluation["total_tokens"],
-                    "logits_l2": evaluation["logits_l2"],
-                    "inference_seconds": float(np.median(evaluation["inference_timing"]["seconds"])),
-                    "model_weight_bytes": evaluation["model_weight_bytes"],
-                    "mse_clip": errors.get("mse_clip", ""),
-                    "mse_round": errors.get("mse_round", ""),
-                    "mse_total": errors.get("mse_total", ""),
-                }
-                rows.append(row)
-                yield {
-                    "phuong_an": name,
-                    "bai_toan": f"WikiText-2/matrix/{row['run_id']}/{stage}",
-                    "kich_co": row["tokens"],
-                    "sai_so": row["logits_l2"],
-                    "thoi_gian_s": row["inference_seconds"],
-                    "bo_nho_byte": row["model_weight_bytes"],
-                    "ghi_chu": f"{self.config.owner_for(name)}; PPL={row['ppl']}; sampled logits L2",
-                }
-            save_table(
-                self.config.path("results") / "matrix" / run["run_id"] / stage / "format_comparison.csv",
-                rows,
-            )
+            yield from self._emit_eval_table(run, stage, "matrix")
 
     def collect_group_asym(self) -> Iterator[dict[str, Any]]:
         """Validate GPU Group128Asym snapshots and emit ``ket_qua.csv`` & per-run CSV rows."""
@@ -110,38 +113,7 @@ class ResultReporter:
             for filename in sorted(files):
                 run = read_json(folder / filename)
                 stage = "pilot" if run["pilot"] else "full"
-                evaluations = run["evaluation"]
-                rows: list[dict[str, Any]] = []
-                for name, evaluation in evaluations.items():
-                    errors = run["sweep"].get(name, {})
-                    row = {
-                        "method": name,
-                        "run_id": run["run_id"],
-                        "stage": stage,
-                        "tokens": evaluation["total_tokens"],
-                        "ppl": evaluation["ppl"],
-                        "nll_per_token": evaluation["total_nll"] / evaluation["total_tokens"],
-                        "logits_l2": evaluation["logits_l2"],
-                        "inference_seconds": float(np.median(evaluation["inference_timing"]["seconds"])),
-                        "model_weight_bytes": evaluation["model_weight_bytes"],
-                        "mse_clip": errors.get("mse_clip", ""),
-                        "mse_round": errors.get("mse_round", ""),
-                        "mse_total": errors.get("mse_total", ""),
-                    }
-                    rows.append(row)
-                    yield {
-                        "phuong_an": name,
-                        "bai_toan": f"WikiText-2/group_asym/{row['run_id']}/{stage}",
-                        "kich_co": row["tokens"],
-                        "sai_so": row["logits_l2"],
-                        "thoi_gian_s": row["inference_seconds"],
-                        "bo_nho_byte": row["model_weight_bytes"],
-                        "ghi_chu": f"{self.config.owner_for(name)}; PPL={row['ppl']}; sampled logits L2",
-                    }
-                save_table(
-                    self.config.path("results") / "group_asym" / run["run_id"] / stage / "format_comparison.csv",
-                    rows,
-                )
+                yield from self._emit_eval_table(run, stage, "group_asym")
 
     @staticmethod
     def write_figures(folder: Path) -> None:
