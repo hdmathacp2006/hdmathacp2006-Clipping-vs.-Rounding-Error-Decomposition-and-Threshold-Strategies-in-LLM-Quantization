@@ -5,7 +5,7 @@ import math
 
 from src.ops import ops_for
 from src.quantize import qmax_for_bits
-from src.strategy_base import ClipStrategy, ThresholdRequest
+from src.strategies import ClipStrategy, ThresholdRequest
 
 
 class AciqLaplace(ClipStrategy):

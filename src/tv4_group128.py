@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 
 from src.quantize import QuantResult, quantize_groupwise
-from src.strategy_base import ClipStrategy, ThresholdRequest
+from src.strategies import ClipStrategy, ThresholdRequest
 
 
 class Group128Quant(ClipStrategy):

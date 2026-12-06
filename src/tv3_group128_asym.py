@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 
 from src.quantize import QuantResult, quantize_groupwise_asym
-from src.strategy_base import ClipStrategy, ThresholdRequest
+from src.strategies import ClipStrategy, ThresholdRequest
 
 
 class Group128Asym(ClipStrategy):

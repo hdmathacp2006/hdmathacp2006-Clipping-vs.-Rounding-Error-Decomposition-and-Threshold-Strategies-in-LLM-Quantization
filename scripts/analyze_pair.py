@@ -9,7 +9,7 @@ import numpy as np
 
 from src.config import Config
 from src.io import read_json, save_table, verify_inventory
-from src.tv3_studies import interval
+from src.studies import interval
 
 
 def document_rows(run):

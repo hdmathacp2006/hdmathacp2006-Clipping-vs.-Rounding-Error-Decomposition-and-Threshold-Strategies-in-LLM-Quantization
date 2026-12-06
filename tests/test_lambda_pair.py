@@ -3,7 +3,7 @@ import pytest
 
 from scripts.analyze_pair import compare
 from src.evaluator import log_softmax_nll
-from src.tv3_studies import interval
+from src.studies import interval
 
 
 def test_uniform_logits_have_hand_calculated_nll():

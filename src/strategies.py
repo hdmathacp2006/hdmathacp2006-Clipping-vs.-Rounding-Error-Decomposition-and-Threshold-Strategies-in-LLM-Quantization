@@ -1,4 +1,4 @@
-"""Canonical A3 quantization strategies facade and registry.
+"""Canonical A3 quantization strategies: abstract contract and 4-member registry.
 
 Each team member owns one isolated module under ``src/``:
     - ``src/tv1_minmax.py``: ``MinMax`` (ThanhVien1)
@@ -8,13 +8,65 @@ Each team member owns one isolated module under ``src/``:
 """
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from typing import Any
 
-from src.strategy_base import ClipStrategy, ThresholdRequest
-from src.tv1_minmax import MinMax
-from src.tv2_aciq import AciqLaplace
-from src.tv3_group128_asym import Group128Asym
-from src.tv4_group128 import Group128Quant
+from src.ops import ArrayOps, TensorStats, ops_for
+from src.quantize import QuantResult, quantize_tensor
+
+
+@dataclass(frozen=True, slots=True)
+class ThresholdRequest:
+    """Immutable input payload passed to every ``ClipStrategy``.
+
+    Attributes:
+        values: Input NumPy array (CPU) or PyTorch tensor (GPU).
+        bits: Target integer bit-width (e.g. ``4`` or ``8``).
+        stats: Optional precomputed ``TensorStats``.
+        chunk_elements: Chunk size for streaming histogram accumulation.
+    """
+
+    values: Any
+    bits: int
+    stats: TensorStats | None = None
+    chunk_elements: int = 4_194_304
+
+    def resolved_stats(self, ops: ArrayOps) -> TensorStats:
+        """Return cached ``TensorStats`` or compute them via ``ops``."""
+        return self.stats if self.stats is not None else ops.stats(self.values)
+
+
+class ClipStrategy(ABC):
+    """Abstract base class defining the unified contract for quantization strategies."""
+
+    name: str
+    theoretical_complexity: str
+    granularity: str = "per_tensor"
+
+    @abstractmethod
+    def select(self, request: ThresholdRequest) -> float:
+        """Select a non-negative representative clipping threshold ``c`` for ``request``."""
+
+    def quantize(self, request: ThresholdRequest) -> QuantResult:
+        """Quantize ``request.values`` under this strategy and return ``QuantResult``."""
+        backend = ops_for(request.values)
+        threshold = self.select(request)
+        return quantize_tensor(request.values, bits=request.bits, threshold=threshold, ops=backend)
+
+    def __call__(self, request: ThresholdRequest) -> float:
+        """Allow a strategy instance to be called directly to select a threshold."""
+        return self.select(request)
+
+    def __repr__(self) -> str:
+        """Return an unambiguous string representation of the strategy."""
+        return f"{self.__class__.__name__}()"
+
+
+from src.tv1_minmax import MinMax  # noqa: E402
+from src.tv2_aciq import AciqLaplace  # noqa: E402
+from src.tv3_group128_asym import Group128Asym  # noqa: E402
+from src.tv4_group128 import Group128Quant  # noqa: E402
 
 __all__ = [
     "AciqLaplace",
@@ -55,7 +107,7 @@ def build_all_strategies(quant_cfg: dict[str, Any]) -> dict[str, ClipStrategy]:
 
 def __getattr__(name: str) -> Any:
     if name == "ClipWeightedHistogramMse":
-        from src.tv3_studies import ClipWeightedHistogramMse
+        from src.a3_studies import ClipWeightedHistogramMse
 
         return ClipWeightedHistogramMse
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

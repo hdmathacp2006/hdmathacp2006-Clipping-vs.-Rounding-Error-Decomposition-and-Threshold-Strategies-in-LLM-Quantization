@@ -8,10 +8,52 @@ import numpy as np
 
 from src.config import Config
 from src.io import read_json, save_table, sha256_file
-from src.ops import NUMPY_OPS
+from src.ops import NUMPY_OPS, ops_for
 from src.quantize import quantize_groupwise_numpy, quantize_tensor, qmax_for_bits
-from src.strategies import ThresholdRequest, build_all_strategies
-from src.tv3_studies import interval
+from src.strategies import ClipStrategy, ThresholdRequest, build_all_strategies
+from src.studies import interval
+
+
+class ClipWeightedHistogramMse(ClipStrategy):
+    """Historical 1-pass histogram selector retained for reversal and lambda_pair studies."""
+
+    name: str = "clip_weighted_hist"
+    theoretical_complexity: str = "O(n + B)"
+    granularity: str = "per_tensor"
+
+    def __init__(self, bins: int = 2048, clip_weight: float = 5.0) -> None:
+        if bins < 16:
+            raise ValueError(f"Histogram bins must be >= 16, got {bins}.")
+        if clip_weight <= 0.0:
+            raise ValueError(f"clip_weight must be > 0, got {clip_weight}.")
+        self.bins = int(bins)
+        self.clip_weight = float(clip_weight)
+
+    def select(self, request: ThresholdRequest) -> float:
+        backend = ops_for(request.values)
+        if request.resolved_stats(backend).max_abs <= 0.0:
+            return 0.0
+        counts, edges = backend.abs_histogram(
+            request.values,
+            bins=self.bins,
+            chunk_elements=request.chunk_elements,
+        )
+        total_count = counts.sum()
+        if total_count <= 0.0 or edges[-1] <= 0.0:
+            return 0.0
+        candidates = edges[1:]
+        centers = (edges[:-1] + candidates) * 0.5
+        moments = np.stack((counts, counts * centers, counts * centers**2))
+        suffix = np.cumsum(moments[:, ::-1], axis=1)[:, ::-1]
+        tail_count, tail_sum, tail_squared_sum = np.pad(suffix[:, 1:], ((0, 0), (0, 1)))
+        clip_sse = tail_squared_sum - 2.0 * candidates * tail_sum + candidates**2 * tail_count
+        step = candidates / qmax_for_bits(request.bits)
+        round_sse = (total_count - tail_count) * step**2 / 12.0
+        score = self.clip_weight * np.maximum(clip_sse, 0.0) + round_sse
+        return float(candidates[np.argmin(score)])
+
+    def __repr__(self) -> str:
+        return f"ClipWeightedHistogramMse(bins={self.bins}, clip_weight={self.clip_weight})"
 
 
 def fixture(config: Config) -> np.ndarray:
@@ -249,3 +291,38 @@ def run_a3(config: Config):
         save_table(folder / f"{name}.csv", rows)
     plot_a3(folder, curves, methods)
     return methods
+
+
+def reversal_study(config: Config) -> None:
+    """Run the reversal study comparing ``hist_lambda1`` against ``P100``."""
+    folder = config.path("fixture")
+    original = np.load(folder / "weights.npy").astype(np.float64)
+    bits = config["fixture_study"]["bits"][0]
+    qmax = (1 << (bits - 1)) - 1
+    maximum = float(np.max(np.abs(original)))
+    aligned = np.rint(original / maximum * qmax) * (maximum / qmax)
+    stressed = original.copy()
+    stressed[np.argmax(np.abs(stressed))] *= config["fixture_study"]["outlier_multiplier"]
+    rows = []
+    for case, tensor in (("original", original), ("outlier", stressed), ("grid_aligned", aligned)):
+        maximum = float(np.max(np.abs(tensor)))
+        step = maximum / qmax
+        distance = float(np.mean((tensor - np.rint(tensor / step) * step) ** 2))
+        selector = ClipWeightedHistogramMse(config["fixture_study"]["bins"], 1)
+        selected = selector.select(ThresholdRequest(tensor, bits))
+        for name, threshold in (("hist_lambda1", selected), ("P100", maximum)):
+            errors = quantize_tensor(tensor, bits, threshold).breakdown
+            rows.append(
+                {
+                    "case": case,
+                    "method": name,
+                    "bits": bits,
+                    "threshold": threshold,
+                    "grid_residual_mse": distance,
+                    "dynamic_range": maximum,
+                    "mse_total": errors.mse_total,
+                    "mse_clip": errors.mse_clip,
+                    "mse_round": errors.mse_round,
+                }
+            )
+    save_table(config.path("results") / "tv3" / "reversal.csv", rows)
