@@ -7,9 +7,9 @@ from typing import Any
 
 import numpy as np
 
-from src.config import Config
-from src.io import read_json, save_table, verify_inventory
-from src.studies import interval
+from src.core.config import Config
+from src.core.io import read_json, save_table, verify_inventory
+from src.experiments.stats import interval
 
 
 def document_rows(run):

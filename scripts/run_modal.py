@@ -11,11 +11,11 @@ ROOT = Path(__file__).resolve().parents[1] if modal.is_local() else Path("/root/
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.checkpoint import prepare_assets
-from src.config import Config
-from src.io import read_json, verify_inventory
-from src.runner import ExperimentRunner, run_directory
-from src.strategies import (
+from src.core.checkpoint import prepare_assets
+from src.core.config import Config
+from src.core.io import read_json, verify_inventory
+from src.experiments.runner import ExperimentRunner, run_directory
+from src.methods import (
     STRATEGY_NAMES,
     ClipWeightedHistogramMse,
     Group128Asym,
@@ -131,8 +131,8 @@ def lambda_gpu(weight: int, pilot: bool, run_id: str) -> dict:
 
     import torch
 
-    from src.config import compute_fingerprint
-    from src.io import sha256_file
+    from src.core.config import compute_fingerprint
+    from src.core.io import sha256_file
 
     start = time.perf_counter()
     assets.reload()
@@ -145,7 +145,7 @@ def lambda_gpu(weight: int, pilot: bool, run_id: str) -> dict:
             or asset_manifest["dataset_revision"] != config["dataset"]["revision"]):
         raise ValueError("Prepared assets differ from the configured revisions")
     source = hashlib.sha256()
-    for path in sorted((config.root / "src").glob("*.py")):
+    for path in sorted(sorted((config.root / "src").rglob("*.py"))):
         source.update(path.name.encode() + sha256_file(path).encode())
     with tempfile.TemporaryDirectory() as work:
         runner = ExperimentRunner(config, Path(ASSETS_MOUNT), work, run_id)
@@ -165,7 +165,7 @@ def lambda_gpu(weight: int, pilot: bool, run_id: str) -> dict:
 @app.local_entrypoint()
 def lambda_pair(run_id: str, stage: str = "pilot", weight: int = 0):
     import subprocess
-    from src.io import write_json, sha256_file
+    from src.core.io import write_json, sha256_file
 
     if stage not in ("pilot", "full"):
         raise ValueError("stage must be pilot or full")
@@ -203,8 +203,8 @@ def matrix_gpu(run_id: str, pilot: bool) -> dict:
 
     import torch
 
-    from src.config import compute_fingerprint
-    from src.io import sha256_file
+    from src.core.config import compute_fingerprint
+    from src.core.io import sha256_file
 
     start = time.perf_counter()
     assets.reload()
@@ -222,7 +222,7 @@ def matrix_gpu(run_id: str, pilot: bool) -> dict:
     config.data["evaluation"]["include_fp16_storage"] = True
     config = Config(config.root, config.data, compute_fingerprint(config.data))
     source = hashlib.sha256()
-    for path in sorted((config.root / "src").glob("*.py")):
+    for path in sorted(sorted((config.root / "src").rglob("*.py"))):
         source.update(path.name.encode() + sha256_file(path).encode())
     with tempfile.TemporaryDirectory() as work:
         runner = ExperimentRunner(config, asset_dir, work, run_id)
@@ -239,7 +239,7 @@ def matrix_gpu(run_id: str, pilot: bool) -> dict:
 @app.local_entrypoint()
 def matrix(run_id: str, stage: str = "pilot"):
     """Run a standalone pilot or full calibration and evaluate all storage modes."""
-    from src.io import sha256_file, write_json
+    from src.core.io import sha256_file, write_json
 
     if stage not in ("pilot", "full"):
         raise ValueError("stage must be pilot or full")
@@ -269,8 +269,8 @@ def strategy_gpu(
 
     import torch
 
-    from src.config import compute_fingerprint
-    from src.io import sha256_file
+    from src.core.config import compute_fingerprint
+    from src.core.io import sha256_file
 
     start = time.perf_counter()
     assets.reload()
@@ -286,7 +286,7 @@ def strategy_gpu(
     ):
         raise ValueError("Prepared assets differ from the configured revisions")
     source = hashlib.sha256()
-    for path in sorted((config.root / "src").glob("*.py")):
+    for path in sorted(sorted((config.root / "src").rglob("*.py"))):
         source.update(path.name.encode() + sha256_file(path).encode())
     with tempfile.TemporaryDirectory() as work:
         runner = ExperimentRunner(config, Path(ASSETS_MOUNT), work, run_id)
@@ -316,7 +316,7 @@ def strategy_gpu(
 def group_asym(run_id: str, stage: str = "pilot", bits: str = "4"):
     """Run Group128Asym (G=128 asymmetric [0, 15] with integer zero-point) on Modal A100."""
     import subprocess
-    from src.io import sha256_file, write_json
+    from src.core.io import sha256_file, write_json
 
     if stage not in ("pilot", "full"):
         raise ValueError("stage must be pilot or full")

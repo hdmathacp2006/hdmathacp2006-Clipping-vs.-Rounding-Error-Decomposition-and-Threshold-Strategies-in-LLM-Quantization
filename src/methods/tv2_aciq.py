@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import math
 
-from src.ops import ops_for
-from src.quantize import qmax_for_bits
-from src.strategies import ClipStrategy, ThresholdRequest
+from src.core.ops import ops_for
+from src.core.quantize import qmax_for_bits
+from src.methods import ClipStrategy, ThresholdRequest
 
 
 class AciqLaplace(ClipStrategy):

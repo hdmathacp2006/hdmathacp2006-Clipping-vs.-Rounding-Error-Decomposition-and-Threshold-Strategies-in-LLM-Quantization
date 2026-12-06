@@ -4,10 +4,10 @@ from pathlib import Path
 
 import numpy as np
 
-from src.io import read_json, sha256_file
-from src.ops import NUMPY_OPS
-from src.quantize import quantize_tensor
-from src.strategies import ClipWeightedHistogramMse, ThresholdRequest
+from src.core.io import read_json, sha256_file
+from src.core.ops import NUMPY_OPS
+from src.core.quantize import quantize_tensor
+from src.methods import ClipWeightedHistogramMse, ThresholdRequest
 
 
 def thresholds(request, design):
@@ -38,7 +38,7 @@ def measurements(values, design):
 
 
 def main():
-    from src.config import Config
+    from src.core.config import Config
     config = Config.load(Path(__file__).resolve().parents[1] / "config.yaml")
     run(config)
 

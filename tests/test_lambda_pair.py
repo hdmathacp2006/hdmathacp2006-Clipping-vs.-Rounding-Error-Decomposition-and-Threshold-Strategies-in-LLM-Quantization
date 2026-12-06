@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 
 from scripts.analyze_pair import compare
-from src.evaluator import log_softmax_nll
-from src.studies import interval
+from src.core.evaluator import log_softmax_nll
+from src.experiments.stats import interval
 
 
 def test_uniform_logits_have_hand_calculated_nll():

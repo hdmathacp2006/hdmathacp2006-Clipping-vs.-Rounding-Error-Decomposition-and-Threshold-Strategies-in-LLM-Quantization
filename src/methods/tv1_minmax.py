@@ -1,8 +1,8 @@
 """ThanhVien1 strategy: exact per-tensor MinMax baseline."""
 from __future__ import annotations
 
-from src.ops import ops_for
-from src.strategies import ClipStrategy, ThresholdRequest
+from src.core.ops import ops_for
+from src.methods import ClipStrategy, ThresholdRequest
 
 
 class MinMax(ClipStrategy):

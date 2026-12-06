@@ -7,10 +7,10 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from src.checkpoint import Checkpoint, VariantCodec, load_wikitext_articles
-from src.config import Config
-from src.evaluator import ModelEvaluator, QwenModel, ReferenceCache, build_windows, verify_no_duplicate_scored_tokens
-from src.io import (
+from src.core.checkpoint import Checkpoint, VariantCodec, load_wikitext_articles
+from src.core.config import Config
+from src.core.evaluator import ModelEvaluator, QwenModel, ReferenceCache, build_windows, verify_no_duplicate_scored_tokens
+from src.core.io import (
     ensure_clean_dir,
     host_peak_rss_bytes,
     print_progress,
@@ -19,9 +19,9 @@ from src.io import (
     verify_inventory,
     write_json,
 )
-from src.ops import ops_for
-from src.quantize import ErrorBreakdown, quantize_tensor
-from src.strategies import (
+from src.core.ops import ops_for
+from src.core.quantize import ErrorBreakdown, quantize_tensor
+from src.methods import (
     ClipStrategy,
     Group128Asym,
     ThresholdRequest,

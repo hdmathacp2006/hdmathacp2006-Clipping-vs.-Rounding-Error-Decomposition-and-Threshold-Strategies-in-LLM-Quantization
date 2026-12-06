@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from src.quantize import QuantResult, quantize_groupwise
-from src.strategies import ClipStrategy, ThresholdRequest
+from src.core.quantize import QuantResult, quantize_groupwise
+from src.methods import ClipStrategy, ThresholdRequest
 
 
 class Group128Quant(ClipStrategy):

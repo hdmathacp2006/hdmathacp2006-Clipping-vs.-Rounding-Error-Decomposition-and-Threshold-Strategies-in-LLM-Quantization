@@ -6,10 +6,10 @@ import re
 from pathlib import Path
 from typing import Any, Iterator
 
-from src.config import Config
-from src.io import read_json, sha256_file, write_json
-from src.ops import ops_for
-from src.quantize import quantize_groupwise, quantize_tensor
+from src.core.config import Config
+from src.core.io import read_json, sha256_file, write_json
+from src.core.ops import ops_for
+from src.core.quantize import quantize_groupwise, quantize_tensor
 
 
 def prepare_assets(config: Config, assets_root: str | Path) -> dict[str, Any]:

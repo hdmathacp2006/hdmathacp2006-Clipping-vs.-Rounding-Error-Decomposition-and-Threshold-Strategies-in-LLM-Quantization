@@ -9,7 +9,7 @@ from typing import Any, Protocol, Sequence, runtime_checkable
 
 import numpy as np
 
-from src.io import print_progress
+from src.core.io import print_progress
 
 
 @dataclass(frozen=True, slots=True)

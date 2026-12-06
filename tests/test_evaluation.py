@@ -6,14 +6,14 @@ import math
 import numpy as np
 import pytest
 
-from src.evaluator import (
+from src.core.evaluator import (
     ModelEvaluator,
     ReferenceCache,
     TokenWindow,
     build_windows,
     verify_no_duplicate_scored_tokens,
 )
-from src.studies import paired_document_bootstrap, token_iid_bootstrap
+from src.experiments.stats import paired_document_bootstrap, token_iid_bootstrap
 
 
 class FixedLogitsModel:

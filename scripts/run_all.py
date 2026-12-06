@@ -7,11 +7,11 @@ sys.path.insert(0, str(ROOT))
 
 from scripts.plot_lambda import plot
 from scripts.study_lambda import run
-from src.a3_studies import reversal_study, run_a3
-from src.config import Config
-from src.io import save_table
-from src.reporting import archived_formats, group_asym_results, matrix_results, write_figures
-from src.studies import run_cpu_studies
+from src.experiments.a3_suite import reversal_study, run_a3
+from src.core.config import Config
+from src.core.io import save_table
+from src.experiments.reporting import archived_formats, group_asym_results, matrix_results, write_figures
+from src.experiments.stats import run_cpu_studies
 
 
 def main():

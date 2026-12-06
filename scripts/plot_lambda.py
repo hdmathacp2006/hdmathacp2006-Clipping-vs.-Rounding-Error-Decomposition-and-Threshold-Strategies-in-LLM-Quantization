@@ -5,7 +5,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 
-from src.io import read_csv_rows
+from src.core.io import read_csv_rows
 
 
 def plot(output: Path) -> None:

@@ -6,8 +6,8 @@ from typing import Any, Iterator
 
 import numpy as np
 
-from src.config import Config
-from src.io import read_csv_rows, read_json, save_table, verify_inventory
+from src.core.config import Config
+from src.core.io import read_csv_rows, read_json, save_table, verify_inventory
 
 
 class ResultReporter:

@@ -10,10 +10,10 @@ from typing import Any, Iterator, Sequence
 
 import numpy as np
 
-from src.config import Config
-from src.io import host_peak_rss_bytes, save_table
-from src.quantize import quantize_groupwise_numpy, quantize_tensor
-from src.strategies import ThresholdRequest, build_all_strategies
+from src.core.config import Config
+from src.core.io import host_peak_rss_bytes, save_table
+from src.core.quantize import quantize_groupwise_numpy, quantize_tensor
+from src.methods import ThresholdRequest, build_all_strategies
 
 
 @dataclass(frozen=True, slots=True)

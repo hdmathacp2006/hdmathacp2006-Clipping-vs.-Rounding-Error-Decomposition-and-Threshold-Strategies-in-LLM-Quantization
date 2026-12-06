@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from src.quantize import quantize_groupwise_numpy
-from src.strategies import AciqLaplace, ThresholdRequest, build_all_strategies
+from src.core.quantize import quantize_groupwise_numpy
+from src.methods import AciqLaplace, ThresholdRequest, build_all_strategies
 
 
 @pytest.mark.parametrize("name", ("minmax", "aciq_laplace", "group128_asym", "group128_quant"))
@@ -36,8 +36,8 @@ def test_end_to_end_small_config(tmp_path):
     import shutil
 
     import yaml
-    from src.a3_studies import run_a3
-    from src.config import Config
+    from src.experiments.a3_suite import run_a3
+    from src.core.config import Config
 
     root = Path(__file__).resolve().parents[1]
     design = yaml.safe_load((root/"config.yaml").read_text(encoding="utf-8"))

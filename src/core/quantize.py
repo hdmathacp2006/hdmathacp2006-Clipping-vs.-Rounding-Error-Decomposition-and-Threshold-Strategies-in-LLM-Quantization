@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from src.ops import ArrayOps, ops_for
+from src.core.ops import ArrayOps, ops_for
 
 
 @dataclass(frozen=True, slots=True)
@@ -399,7 +399,7 @@ def quantize_groupwise(
     thresholds: Any | None = None,
 ) -> tuple[QuantResult, Any]:
     """Quantize a tensor with one symmetric scale per contiguous group."""
-    from src.ops import is_torch_tensor
+    from src.core.ops import is_torch_tensor
 
     if group_size < 1:
         raise ValueError("Group size must be positive")
@@ -545,7 +545,7 @@ def quantize_groupwise_asym(
     group_size: int = 128,
 ) -> tuple[QuantResult, Any, Any]:
     """Quantize a tensor asymmetrically with ``(scale, zero_point)`` per contiguous group."""
-    from src.ops import is_torch_tensor
+    from src.core.ops import is_torch_tensor
 
     if group_size < 1:
         raise ValueError("Group size must be positive")

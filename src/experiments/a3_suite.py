@@ -6,12 +6,12 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from src.config import Config
-from src.io import read_json, save_table, sha256_file
-from src.ops import NUMPY_OPS, ops_for
-from src.quantize import quantize_groupwise_numpy, quantize_tensor, qmax_for_bits
-from src.strategies import ClipStrategy, ThresholdRequest, build_all_strategies
-from src.studies import interval
+from src.core.config import Config
+from src.core.io import read_json, save_table, sha256_file
+from src.core.ops import NUMPY_OPS, ops_for
+from src.core.quantize import quantize_groupwise_numpy, quantize_tensor, qmax_for_bits
+from src.methods import ClipStrategy, ThresholdRequest, build_all_strategies
+from src.experiments.stats import interval
 
 
 class ClipWeightedHistogramMse(ClipStrategy):
@@ -326,3 +326,29 @@ def reversal_study(config: Config) -> None:
                 }
             )
     save_table(config.path("results") / "tv3" / "reversal.csv", rows)
+
+
+class A3ExperimentSuite:
+    """OOP orchestrator for CPU A3 threshold sweeps, decision tables, and reversal study."""
+
+    def __init__(self, config: Config) -> None:
+        """Initialize the suite with a validated ``Config``."""
+        self.config = config
+
+    def run_sweeps(self) -> list[dict]:
+        """Run all A3 threshold-decomposition sweeps, decision tables, and plots."""
+        return run_a3(self.config)
+
+    def run_reversal(self) -> None:
+        """Run the reversal study comparing ``hist_lambda1`` against ``P100``."""
+        reversal_study(self.config)
+
+    def run_all(self) -> list[dict]:
+        """Execute both A3 sweeps and reversal study."""
+        methods = self.run_sweeps()
+        self.run_reversal()
+        return methods
+
+    def __repr__(self) -> str:
+        """Return a concise representation of the A3 suite."""
+        return f"A3ExperimentSuite(seed={self.config['seed']})"
