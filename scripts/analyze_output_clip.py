@@ -122,10 +122,12 @@ def plot_curve(output, run):
             axis.plot(c, [row[f"sse_{part}{suffix}"] for row in rows], ".-", label=part)
         if suffix:
             axis.plot(c, [row["sse_cross_y"] for row in rows], ".:", label="cross term")
-        for method, marker in zip(METHODS, ("o", "^", "s")):
+        styles = zip(METHODS, ("o", "^", "s"), ("#111111", "#762a83", "#b35806"))
+        for method, marker, color in styles:
             row = next(row for row in rows if method in row["selected"].split(","))
             axis.scatter(row["threshold"], row[f"sse_overall{suffix}"], marker=marker,
-                         facecolors="none", label=method, zorder=4)
+                         facecolors="none", edgecolors=color, s=65, linewidths=1.6,
+                         label=method, zorder=4)
         axis.set(xlabel="Threshold c", ylabel="SSE", title=title)
         axis.legend(fontsize=8)
     fig.tight_layout()
