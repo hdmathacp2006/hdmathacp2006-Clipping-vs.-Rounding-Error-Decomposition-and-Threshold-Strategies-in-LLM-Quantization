@@ -2,7 +2,7 @@ seed: 24110053
 owners:
   minmax: ThanhVien1
   aciq_laplace: ThanhVien2
-  clip_weighted_hist: ThanhVien3
+  group128_asym: ThanhVien3
   group128_quant: ThanhVien4
 model:
   repo: Qwen/Qwen3-1.7B-Base

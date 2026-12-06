@@ -9,6 +9,22 @@ from src.quantize import qmax_for_bits, quantize_tensor
 from src.strategies import ClipWeightedHistogramMse, ThresholdRequest
 
 
+def test_build_all_strategies_has_four_canonical_methods() -> None:
+    """Verify the canonical four A3 strategies (one per team member)."""
+    from pathlib import Path
+
+    from src.config import Config
+    from src.strategies import build_all_strategies
+
+    cfg = Config.load(Path(__file__).resolve().parents[1] / "config.yaml")
+    assert tuple(build_all_strategies(cfg["quantization"])) == (
+        "minmax",
+        "aciq_laplace",
+        "group128_asym",
+        "group128_quant",
+    )
+
+
 def test_strategy_clip_weighted_hist() -> None:
     """Verify ThanhVien3 ClipWeightedHistogramMse penalizes clipping more as clip_weight grows."""
     strat_w1 = ClipWeightedHistogramMse(bins=1024, clip_weight=1.0)
@@ -47,3 +63,41 @@ def test_measured_mse_uses_all_weights_as_denominator():
     values = np.array([-2.0, 0.5, 0.0, 1.0])
     errors = quantize_tensor(values, bits=2, threshold=1.0).breakdown
     assert (errors.mse_clip, errors.mse_round, errors.mse_total) == (0.25, 0.0625, 0.3125)
+
+
+def test_group128_asym_integer_zp_preserves_zero_and_beats_fixture_mse() -> None:
+    """Verify Group128Asym uses integer zero-point (Q(0)==0), excludes tail padding, and cuts INT4 MSE >30%."""
+    from pathlib import Path
+
+    from src.a3_studies import fixture
+    from src.config import Config
+    from src.strategies import Group128Asym, Group128Quant
+
+    rng = np.random.default_rng(99)
+    x = rng.uniform(-0.3, 0.7, size=128 * 2 + 17)
+    x[5] = 0.0
+    x[-1] = 0.0
+    asym = Group128Asym(group_size=128)
+    res, _scales, zps = asym.quantize_with_scales_and_zps(ThresholdRequest(x, bits=4))
+    assert zps.dtype == np.uint8
+    assert np.all((zps >= 0) & (zps <= 15))
+    assert res.restored[5] == 0.0
+    assert res.restored[-1] == 0.0
+    b = res.breakdown
+    assert b.mse_total == pytest.approx(b.mse_clip + b.mse_round + b.mse_cross, rel=1e-12, abs=1e-15)
+
+    root = Path(__file__).resolve().parents[1]
+    w = fixture(Config.load(root / "config.yaml"))
+    req = ThresholdRequest(w, bits=4)
+    gm = Group128Quant(128).quantize(req)
+    ga = asym.quantize(req)
+    assert ga.breakdown.mse_total < 0.70 * gm.breakdown.mse_total
+
+
+def test_modal_group_asym_entrypoint_available() -> None:
+    """Verify scripts.run_modal exposes group_asym and strategy_gpu."""
+    pytest.importorskip("modal")
+    from scripts import run_modal
+
+    assert callable(run_modal.group_asym)
+    assert hasattr(run_modal.strategy_gpu, "remote")

@@ -1,0 +1,2 @@
+run_id,pilot,documents,tokens,delta_nll_per_token,ci_low,ci_high,confidence,draws
+tv3-20261206-160353,false,62,298876,-1.15766927227,-1.19062512382,-1.12741103237,0.95,2000

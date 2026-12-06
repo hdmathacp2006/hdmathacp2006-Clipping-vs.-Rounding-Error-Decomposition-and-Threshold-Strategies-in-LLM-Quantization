@@ -136,11 +136,34 @@ class Checkpoint:
                     yield name, handle.get_tensor(name)
 
 
+def pack_uint4_torch(codes: Any) -> Any:
+    """Pack unsigned INT4 codes in ``[0, 15]`` into ``uint8`` bytes (2 per byte)."""
+    import torch
+
+    flat = codes.reshape(-1).to(dtype=torch.uint8)
+    if flat.numel() % 2 == 1:
+        flat = torch.cat([flat, torch.zeros(1, dtype=torch.uint8, device=flat.device)])
+    pairs = flat.reshape(-1, 2)
+    return (pairs[:, 0] & 0x0F) | ((pairs[:, 1] & 0x0F) << 4)
+
+
+def unpack_uint4_torch(packed: Any, shape: tuple[int, ...]) -> Any:
+    """Unpack ``uint8`` packed unsigned INT4 bytes back to ``uint8`` codes of ``shape``."""
+    import math
+    import torch
+
+    n = int(math.prod(shape))
+    low = packed & 0x0F
+    high = (packed >> 4) & 0x0F
+    return torch.stack((low, high), dim=1).reshape(-1)[:n].reshape(shape)
+
+
 def dequantize_group_tensor(
     codes: Any,
     scales: Any,
     shape: tuple[int, ...],
     group_size: int,
+    zero_points: Any | None = None,
 ) -> Any:
     """Dequantize a group-wise integer tensor back to ``torch.float32`` of ``shape``.
 
@@ -149,6 +172,7 @@ def dequantize_group_tensor(
         scales: 1D float32 tensor of per-group scale factors.
         shape: Target weight tensor shape.
         group_size: Elements per scale group.
+        zero_points: Optional 1D uint8 tensor of per-group integer zero-points.
 
     Returns:
         Reconstructed ``torch.float32`` tensor of shape ``shape``.
@@ -160,7 +184,10 @@ def dequantize_group_tensor(
     n = int(math.prod(shape))
     pad = (group_size - (n % group_size)) % group_size
     padded = torch.cat([flat, torch.zeros(pad, dtype=torch.float32, device=flat.device)]) if pad else flat
-    deq = (padded.reshape(-1, group_size) * scales.to(dtype=torch.float32)[:, None]).reshape(-1)[:n]
+    groups = padded.reshape(-1, group_size)
+    if zero_points is not None:
+        groups = groups - zero_points.to(dtype=torch.float32)[:, None]
+    deq = (groups * scales.to(dtype=torch.float32)[:, None]).reshape(-1)[:n]
     return deq.reshape(shape)
 
 
@@ -176,6 +203,7 @@ class VariantCodec:
         output_path: str | Path,
         device: str = "cpu",
         group_size: int | None = None,
+        group_quant_fn: Any | None = None,
     ) -> dict[str, Any]:
         """Quantize target weights (per-tensor or group-wise), pack INT4, and save Safetensors.
 
@@ -195,10 +223,19 @@ class VariantCodec:
         from safetensors.torch import save_file
 
         payload: dict[str, Any] = {}
-        meta: dict[str, Any] = {"bits": bits, "group_size": group_size, "tensors": {}}
+        meta: dict[str, Any] = {"bits": bits, "group_size": group_size, "asymmetric": False, "tensors": {}}
         for name, tensor in checkpoint.iter_tensors(tensor_names, device=device):
             if group_size is not None:
-                res, g_scales = quantize_groupwise(tensor, bits=bits, group_size=group_size)
+                if group_quant_fn is not None:
+                    out_tuple = group_quant_fn(tensor, bits, group_size)
+                else:
+                    out_tuple = quantize_groupwise(tensor, bits=bits, group_size=group_size)
+                if len(out_tuple) == 3:
+                    res, g_scales, g_zps = out_tuple
+                    payload[f"{name}__zps"] = g_zps.to(dtype=torch.uint8).cpu()
+                    meta["asymmetric"] = True
+                else:
+                    res, g_scales = out_tuple
                 payload[f"{name}__scales"] = g_scales.to(dtype=torch.float32).cpu()
                 scale_val = 0.0
                 c_val = float(res.threshold)
@@ -206,8 +243,15 @@ class VariantCodec:
                 c_val = float(thresholds[name])
                 res = quantize_tensor(tensor, bits=bits, threshold=c_val)
                 scale_val = float(res.scale)
-            backend = ops_for(res.codes)
-            payload[name] = backend.pack_int4(res.codes).cpu() if bits == 4 else res.codes.cpu()
+            if bits == 4:
+                packed = (
+                    pack_uint4_torch(res.codes).cpu()
+                    if meta["asymmetric"]
+                    else ops_for(res.codes).pack_int4(res.codes).cpu()
+                )
+                payload[name] = packed
+            else:
+                payload[name] = res.codes.cpu()
             meta["tensors"][name] = {
                 "shape": list(tensor.shape),
                 "scale": scale_val,
@@ -240,13 +284,26 @@ class VariantCodec:
             meta = json.loads(handle.metadata()["a3_meta"])
             bits = int(meta["bits"])
             group_size = meta.get("group_size")
+            asymmetric = bool(meta.get("asymmetric", False))
             for name, info in meta["tensors"].items():
                 raw = handle.get_tensor(name)
                 shape = tuple(int(d) for d in info["shape"])
-                codes = ops_for(raw).unpack_int4(raw, shape) if bits == 4 else raw.reshape(shape)
+                if bits == 4:
+                    codes = (
+                        unpack_uint4_torch(raw, shape)
+                        if asymmetric
+                        else ops_for(raw).unpack_int4(raw, shape)
+                    )
+                else:
+                    codes = raw.reshape(shape)
                 if group_size is not None:
+                    zps = handle.get_tensor(f"{name}__zps") if asymmetric else None
                     restored[name] = dequantize_group_tensor(
-                        codes, handle.get_tensor(f"{name}__scales"), shape, int(group_size)
+                        codes,
+                        handle.get_tensor(f"{name}__scales"),
+                        shape,
+                        int(group_size),
+                        zero_points=zps,
                     )
                 else:
                     restored[name] = codes.to(dtype=torch.float32) * float(info["scale"])

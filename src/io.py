@@ -130,6 +130,25 @@ def read_csv_rows(path: str | Path) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
+def save_table(path: str | Path, rows: Iterable[dict[str, Any]]) -> Path:
+    """Write a non-empty sequence of row dictionaries to CSV using the first row's keys.
+
+    Args:
+        path: Destination CSV path.
+        rows: Iterable of row dictionaries sharing consistent keys.
+
+    Returns:
+        Destination ``Path``.
+
+    Raises:
+        ValueError: If ``rows`` is empty.
+    """
+    materialized = list(rows)
+    if not materialized:
+        raise ValueError(f"Cannot save empty table to {path}.")
+    return write_csv_rows(path, tuple(materialized[0]), materialized)
+
+
 def sha256_file(path: str | Path, chunk_bytes: int = 1_048_576) -> str:
     """Compute the SHA-256 digest of a file using streaming reads.
 

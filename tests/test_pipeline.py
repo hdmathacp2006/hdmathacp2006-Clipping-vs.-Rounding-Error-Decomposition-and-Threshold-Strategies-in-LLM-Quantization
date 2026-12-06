@@ -5,7 +5,7 @@ from src.quantize import quantize_groupwise_numpy
 from src.strategies import AciqLaplace, ThresholdRequest, build_all_strategies
 
 
-@pytest.mark.parametrize("name", ("minmax", "aciq_laplace", "clip_weighted_hist", "group128_quant"))
+@pytest.mark.parametrize("name", ("minmax", "aciq_laplace", "group128_asym", "group128_quant"))
 def test_four_strategies_round_trip(name):
     values = np.array([-2, -0.2, 0, 0.3, 1, 0.4, 0.7, -0.3, 0.2])
     strategy = build_all_strategies({"group_size": 8})[name]

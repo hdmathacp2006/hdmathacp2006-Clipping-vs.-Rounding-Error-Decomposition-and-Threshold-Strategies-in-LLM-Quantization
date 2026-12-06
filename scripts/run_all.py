@@ -9,8 +9,9 @@ from scripts.plot_lambda import plot
 from scripts.study_lambda import run
 from src.a3_studies import run_a3
 from src.config import Config
-from src.reporting import archived_formats, matrix_results, write_figures
-from src.tv3_studies import reversal_study, run_cpu_studies, save_table
+from src.io import save_table
+from src.reporting import archived_formats, group_asym_results, matrix_results, write_figures
+from src.tv3_studies import reversal_study, run_cpu_studies
 
 
 def main():
@@ -39,6 +40,7 @@ def main():
     )
     main_rows.extend(archived_formats(config))
     main_rows.extend(matrix_results(config))
+    main_rows.extend(group_asym_results(config))
     from scripts.analyze_pair import analyze
     pairs = config.path("snapshots") / "lambda_pair"
     for manifest in sorted(pairs.glob("*/*-manifest.json")):

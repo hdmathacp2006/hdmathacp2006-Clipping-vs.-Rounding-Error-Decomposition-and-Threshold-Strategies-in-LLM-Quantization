@@ -1,15 +1,17 @@
 """Shared threshold sweeps and comparisons for the four A3 strategies."""
+from __future__ import annotations
+
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
 
 from src.config import Config
-from src.io import read_json, sha256_file
+from src.io import read_json, save_table, sha256_file
 from src.ops import NUMPY_OPS
 from src.quantize import quantize_groupwise_numpy, quantize_tensor, qmax_for_bits
 from src.strategies import ThresholdRequest, build_all_strategies
-from src.tv3_studies import interval, save_table
+from src.tv3_studies import interval
 
 
 def fixture(config: Config) -> np.ndarray:
@@ -142,7 +144,7 @@ def decision_study(config: Config):
                 tensor[tail_indices] = np.where(base[tail_indices] < 0, -severity, severity) * base.std()
                 measure_regime(raw, grouped, tensor, methods, (fraction, severity, seed, settings["decision_bits"]))
     for (fraction, severity), results in grouped.items():
-        for other in ("minmax", "clip_weighted_hist", "group128_quant"):
+        for other in ("minmax", "group128_asym", "group128_quant"):
             differences = np.subtract(results["aciq_laplace"], results[other])
             point, low, high = interval(differences, np.ones_like(differences), analysis,
                                          np.random.default_rng(analysis["bootstrap_seed"]))
@@ -183,7 +185,7 @@ def plot_a3(folder: Path, curves, method_rows):
             for row in method_rows:
                 if row["case"] != "original" or row["bits"] != bits:
                     continue
-                grouped = row["method"] == "group128_quant"
+                grouped = row["method"] in ("group128_quant", "group128_asym")
                 if grouped == (granularity == "group"):
                     axis.scatter(100 if grouped else row["threshold"], row["mse_total"], label=row["method"])
             axis.set(xlabel="Within-group percentile" if granularity == "group" else "Threshold",

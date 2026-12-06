@@ -1,11 +1,15 @@
+"""Paired lambda-1 vs lambda-5 GPU evaluation analyzer."""
+from __future__ import annotations
+
 import argparse
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
 from src.config import Config
-from src.io import read_json, verify_inventory
-from src.tv3_studies import interval, save_table
+from src.io import read_json, save_table, verify_inventory
+from src.tv3_studies import interval
 
 
 def document_rows(run):

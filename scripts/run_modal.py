@@ -15,7 +15,11 @@ from src.checkpoint import prepare_assets
 from src.config import Config
 from src.io import read_json, verify_inventory
 from src.runner import ExperimentRunner, run_directory
-from src.strategies import STRATEGY_NAMES
+from src.strategies import (
+    STRATEGY_NAMES,
+    ClipWeightedHistogramMse,
+    Group128Asym,
+)
 
 CONFIG = Config.load(ROOT / "config.yaml")
 SETTINGS = CONFIG["modal"]
@@ -85,8 +89,12 @@ def main(run_id: str, stage: str = "all", strategy: str = "") -> None:
     valid = {"prepare", "pilot", "sweep", "evaluate", "export", "all"}
     if stage not in valid:
         raise ValueError(f"Invalid Modal stage {stage!r}; expected one of {sorted(valid)}.")
-    if strategy and strategy not in STRATEGY_NAMES:
-        raise ValueError(f"Unknown strategy {strategy!r}. Choose from {list(STRATEGY_NAMES)}.")
+    allowed_strategies = (
+        *STRATEGY_NAMES,
+        ClipWeightedHistogramMse.name,
+    )
+    if strategy and strategy not in allowed_strategies:
+        raise ValueError(f"Unknown strategy {strategy!r}. Choose from {list(allowed_strategies)}.")
 
     snapshots = CONFIG.path("snapshots")
     local_run = run_directory(snapshots / "strategies" / strategy if strategy else snapshots, run_id)
@@ -244,3 +252,91 @@ def matrix(run_id: str, stage: str = "pilot"):
     write_json(path, payload)
     write_json(folder / "manifest.json", {"files": {path.name: sha256_file(path)}})
     print(folder)
+
+
+@app.function(**resources, gpu=SETTINGS["gpu"], max_containers=1)
+def strategy_gpu(
+    pilot: bool,
+    run_id: str,
+    bits_csv: str = "4,8",
+    strategy_name: str = Group128Asym.name,
+) -> dict:
+    """Evaluate a single strategy (e.g. Group128Asym) on A100-80GB."""
+    import hashlib
+    import importlib.metadata
+    import tempfile
+    import time
+
+    import torch
+
+    from src.config import compute_fingerprint
+    from src.io import sha256_file
+
+    start = time.perf_counter()
+    assets.reload()
+    config = Config.load(Path("/root/qwen-a3/config.yaml"))
+    base_fingerprint = config.fingerprint
+    bits_list = [int(b.strip()) for b in bits_csv.split(",") if b.strip()]
+    config.data["quantization"].update({"bits": bits_list})
+    config = Config(config.root, config.data, compute_fingerprint(config.data))
+    asset_manifest = read_json(Path(ASSETS_MOUNT) / "manifest.json")
+    if (
+        asset_manifest["model_revision"] != config["model"]["revision"]
+        or asset_manifest["dataset_revision"] != config["dataset"]["revision"]
+    ):
+        raise ValueError("Prepared assets differ from the configured revisions")
+    source = hashlib.sha256()
+    for path in sorted((config.root / "src").glob("*.py")):
+        source.update(path.name.encode() + sha256_file(path).encode())
+    with tempfile.TemporaryDirectory() as work:
+        runner = ExperimentRunner(config, Path(ASSETS_MOUNT), work, run_id)
+        sweep = runner.sweep(strategy=strategy_name)
+        evaluation = runner.evaluate(pilot=pilot)
+    return dict(
+        run_id=run_id,
+        pilot=pilot,
+        bits=bits_list,
+        base_fingerprint=base_fingerprint,
+        fingerprint=config.fingerprint,
+        source_sha256=source.hexdigest(),
+        assets=asset_manifest,
+        packages={
+            p: importlib.metadata.version(p)
+            for p in ("torch", "transformers", "numpy", "safetensors")
+        },
+        gpu=torch.cuda.get_device_name(),
+        cuda=torch.version.cuda,
+        elapsed_gpu_function_s=time.perf_counter() - start,
+        sweep=sweep,
+        evaluation=evaluation,
+    )
+
+
+@app.local_entrypoint()
+def group_asym(run_id: str, stage: str = "pilot", bits: str = "4"):
+    """Run Group128Asym (G=128 asymmetric [0, 15] with integer zero-point) on Modal A100."""
+    import subprocess
+    from src.io import sha256_file, write_json
+
+    if stage not in ("pilot", "full"):
+        raise ValueError("stage must be pilot or full")
+    directory = run_directory(CONFIG.path("snapshots") / "group_asym", run_id)
+    directory.mkdir(parents=True, exist_ok=True)
+    out_path = directory / f"{stage}-asym.json"
+    if out_path.exists():
+        raise FileExistsError(f"{out_path} already exists. Use a fresh run ID.")
+    payload = strategy_gpu.remote(stage == "pilot", run_id, bits, Group128Asym.name)
+    commit = subprocess.run(
+        ["git", "-C", str(ROOT), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+    )
+    payload["checkout_commit"] = commit.stdout.strip() or None
+    payload["launcher_sha256"] = sha256_file(Path(__file__))
+    write_json(out_path, payload)
+    names = sorted(p.name for p in directory.glob(f"{stage}-*.json"))
+    write_json(
+        directory / f"{stage}-manifest.json",
+        {"files": {name: sha256_file(directory / name) for name in names}},
+    )
+    print(directory)
