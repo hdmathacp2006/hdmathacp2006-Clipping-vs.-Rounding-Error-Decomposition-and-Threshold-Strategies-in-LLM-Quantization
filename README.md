@@ -134,3 +134,34 @@ Get-Content ".\results\matrix\$runId\full\format_comparison.csv"
 ```
 
 Snapshot ma trận nằm trong `data/saved_runs/matrix/<run-id>/<stage>/`. Cặp lambda đã xác minh vẫn được đọc riêng. Báo cáo nguồn ở [report/bao_cao.md](report/bao_cao.md).
+
+## Chọn ngưỡng theo SSE đầu ra lớp
+
+Thí nghiệm giữ lượng tử đối xứng INT4 theo tensor và đối chiếu ba quy tắc chọn ngưỡng. Histogram dùng λ=5 theo cấu hình hiện tại. Hai quy tắc còn lại dùng cùng lưới phân vị có thêm cạnh do Histogram chọn. Một quy tắc chọn SSE trọng số thấp nhất, quy tắc kia chọn SSE đầu ra lớp thấp nhất.
+
+Calibration lấy 8 cửa sổ từ WikiText-2 train đã ghim revision. Mỗi cửa sổ 128 token và lấy 16 vị trí để tính SSE đầu ra theo lớp. Activation giữ nguyên độ chính xác. Evaluator dùng WikiText-2 test và chung một tham chiếu FP32 cho ba biến thể.
+
+```powershell
+Set-Location -LiteralPath 'C:\Year 3\PPS4DS\a3-code-skeleton'
+$env:PYTHONUTF8 = '1'
+$python = '.\.venv\Scripts\python.exe'
+$runId = 'output-clip-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+& $python -m modal run 'scripts/run_modal.py::main' --run-id $runId --stage prepare
+if ($LASTEXITCODE -ne 0) { throw 'Chuẩn bị dữ liệu trên Modal thất bại.' }
+& $python -m modal run 'scripts/run_modal.py::output_clip' --run-id $runId --stage pilot
+if ($LASTEXITCODE -ne 0) { throw 'Pilot thất bại.' }
+& $python -m scripts.analyze_output_clip "data/saved_runs/output_clip/$runId/pilot"
+if ($LASTEXITCODE -ne 0) { throw 'Snapshot pilot không qua kiểm tra.' }
+```
+
+Sau khi pilot thành công, chạy full trong cùng cửa sổ:
+
+```powershell
+& $python -m modal run 'scripts/run_modal.py::output_clip' --run-id $runId --stage full
+if ($LASTEXITCODE -ne 0) { throw 'Lượt full thất bại.' }
+& $python -m scripts.analyze_output_clip "data/saved_runs/output_clip/$runId/full"
+if ($LASTEXITCODE -ne 0) { throw 'Snapshot full không qua kiểm tra.' }
+& $python scripts/run_all.py --config config.yaml
+```
+
+Trong `results/output_clip/<run-id>/full/`, bảng `comparison.csv` chứa perplexity, SSE trọng số và SSE đầu ra. `threshold_sweep.csv` chứa từng cạnh cho từng ma trận. `selected_thresholds.csv` ghi ngưỡng của ba quy tắc và `paired_ci.csv` ghi chênh lệch NLL/token với CI bootstrap ghép cặp theo tài liệu.
