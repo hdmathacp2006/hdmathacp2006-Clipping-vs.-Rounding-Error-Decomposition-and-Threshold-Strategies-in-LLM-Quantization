@@ -323,11 +323,6 @@ class ComplexityBenchmark:
         return f"ComplexityBenchmark(seed={self.config['seed']})"
 
 
-def run_cpu_studies(config: Config) -> None:
-    """Compatibility wrapper calling ``ComplexityBenchmark(config).run()``."""
-    ComplexityBenchmark(config).run()
-
-
 class ClipWeightedHistogramMse(ClipStrategy):
     """Historical 1-pass histogram selector retained for reversal and lambda_pair studies."""
 

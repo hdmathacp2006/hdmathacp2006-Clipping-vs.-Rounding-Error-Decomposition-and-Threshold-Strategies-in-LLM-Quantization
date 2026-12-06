@@ -207,21 +207,6 @@ class ResultReporter:
         return f"ResultReporter(root={self.config.root.name!r})"
 
 
-def archived_formats(config: Config) -> Iterator[dict[str, Any]]:
-    """Compatibility wrapper calling ``ResultReporter(config).collect_archived()``."""
-    return ResultReporter(config).collect_archived()
-
-
-def matrix_results(config: Config) -> Iterator[dict[str, Any]]:
-    """Compatibility wrapper calling ``ResultReporter(config).collect_matrix()``."""
-    return ResultReporter(config).collect_matrix()
-
-
-def group_asym_results(config: Config) -> Iterator[dict[str, Any]]:
-    """Compatibility wrapper calling ``ResultReporter(config).collect_group_asym()``."""
-    return ResultReporter(config).collect_group_asym()
-
-
 def write_figures(folder: Path) -> None:
     """Compatibility wrapper calling ``ResultReporter.write_figures(folder)``."""
     ResultReporter.write_figures(folder)

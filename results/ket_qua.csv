@@ -586,26 +586,6 @@ group128_quant_int4,WikiText-2 / archived qwen1p7b-b2,298876,26805.9461604,118.5
 group128_quant_int8,WikiText-2 / archived qwen1p7b-b2,298876,2341.81351143,118.737096174,1453394840,ThanhVien4 (current owner); PPL=11.628835524070325; elapsed evaluation seconds; saved variant bytes
 minmax_int4,WikiText-2 / archived qwen1p7b-b2,298876,218556.947515,117.658309421,704689664,ThanhVien1 (current owner); PPL=16250839.000047158; elapsed evaluation seconds; saved variant bytes
 minmax_int8,WikiText-2 / archived qwen1p7b-b2,298876,11667.6210171,118.126907353,1409333672,ThanhVien1 (current owner); PPL=12.35162112024364; elapsed evaluation seconds; saved variant bytes
-aciq_laplace_int4,WikiText-2/matrix/a3-matrix-20261206-003232/full,298876,67303.2294369,0.516869639,1949885411,ThanhVien2; PPL=85.6889613108192; sampled logits L2
-aciq_laplace_int8,WikiText-2/matrix/a3-matrix-20261206-003232/full,298876,23131.8525622,0.519002668,2654529075,ThanhVien2; PPL=12.639290452951814; sampled logits L2
-clip_weighted_hist_int4,WikiText-2/matrix/a3-matrix-20261206-003232/full,298876,70003.7802443,0.514100683,1949885291,ThanhVien1; PPL=85.90237918740283; sampled logits L2
-clip_weighted_hist_int8,WikiText-2/matrix/a3-matrix-20261206-003232/full,298876,17617.9522886,0.516034992,2654529027,ThanhVien1; PPL=12.113033934418356; sampled logits L2
-float16_storage,WikiText-2/matrix/a3-matrix-20261206-003232/full,298876,0.244397166969,0.512323877,4063557850,ThanhVien1; PPL=11.579419971077947; sampled logits L2
-fp32_reference,WikiText-2/matrix/a3-matrix-20261206-003232/full,298876,0,0.514555918,6882415323,ThanhVien1; PPL=11.579419803644045; sampled logits L2
-group128_quant_int4,WikiText-2/matrix/a3-matrix-20261206-003232/full,298876,26805.9461604,0.515145038,1993944835,ThanhVien4; PPL=14.497238535372059; sampled logits L2
-group128_quant_int8,WikiText-2/matrix/a3-matrix-20261206-003232/full,298876,2341.81351143,0.515853538,2698588435,ThanhVien4; PPL=11.628835524070325; sampled logits L2
-minmax_int4,WikiText-2/matrix/a3-matrix-20261206-003232/full,298876,218556.947515,0.512770172,1949883259,ThanhVien1; PPL=16250839.000047158; sampled logits L2
-minmax_int8,WikiText-2/matrix/a3-matrix-20261206-003232/full,298876,11667.6210171,0.517008106,2654527267,ThanhVien1; PPL=12.35162112024364; sampled logits L2
-aciq_laplace_int4,WikiText-2/matrix/a3-matrix-20261206-003232/pilot,766,2027.84431787,0.259774607,1949885411,ThanhVien2; PPL=113.27058120350533; sampled logits L2
-aciq_laplace_int8,WikiText-2/matrix/a3-matrix-20261206-003232/pilot,766,624.621344083,0.258269343,2654529075,ThanhVien2; PPL=14.15390564455324; sampled logits L2
-clip_weighted_hist_int4,WikiText-2/matrix/a3-matrix-20261206-003232/pilot,766,2328.43076072,0.259067057,1949885291,ThanhVien1; PPL=125.70681863543068; sampled logits L2
-clip_weighted_hist_int8,WikiText-2/matrix/a3-matrix-20261206-003232/pilot,766,560.254189426,0.260016606,2654529027,ThanhVien1; PPL=13.57167339548225; sampled logits L2
-float16_storage,WikiText-2/matrix/a3-matrix-20261206-003232/pilot,766,0.00750359962745,0.258723762,4063557850,ThanhVien1; PPL=13.226152848795342; sampled logits L2
-fp32_reference,WikiText-2/matrix/a3-matrix-20261206-003232/pilot,766,0,0.261289461,6882415323,ThanhVien1; PPL=13.226159511372954; sampled logits L2
-group128_quant_int4,WikiText-2/matrix/a3-matrix-20261206-003232/pilot,766,901.191952625,0.259223638,1993944835,ThanhVien4; PPL=16.078409840048742; sampled logits L2
-group128_quant_int8,WikiText-2/matrix/a3-matrix-20261206-003232/pilot,766,74.2624333115,0.258885208,2698588435,ThanhVien4; PPL=13.335640851753737; sampled logits L2
-minmax_int4,WikiText-2/matrix/a3-matrix-20261206-003232/pilot,766,9156.51778697,0.25858774,1949883259,ThanhVien1; PPL=23848016.314151175; sampled logits L2
-minmax_int8,WikiText-2/matrix/a3-matrix-20261206-003232/pilot,766,373.577334223,0.259291419,2654527267,ThanhVien1; PPL=13.845718979020377; sampled logits L2
 aciq_laplace_int4,WikiText-2/matrix/matrix-20261206-160353/full,298876,67303.2294369,0.530249523,1949885435,ThanhVien2; PPL=85.6889613108192; sampled logits L2
 aciq_laplace_int8,WikiText-2/matrix/matrix-20261206-160353/full,298876,23131.8525622,0.526626164,2654529099,ThanhVien2; PPL=12.639290452951814; sampled logits L2
 clip_weighted_hist_int4,WikiText-2/matrix/matrix-20261206-160353/full,298876,70003.7802443,0.521708812,1949885315,ThanhVien1; PPL=85.90237918740283; sampled logits L2
@@ -626,12 +606,6 @@ group128_quant_int4,WikiText-2/matrix/pilot-verify-20261206-185212/pilot,766,901
 group128_quant_int8,WikiText-2/matrix/pilot-verify-20261206-185212/pilot,766,74.2624333115,0.261307619,2698588459,ThanhVien4; PPL=13.335640851753737; sampled logits L2
 minmax_int4,WikiText-2/matrix/pilot-verify-20261206-185212/pilot,766,9156.51778697,0.261432816,1949883283,ThanhVien1; PPL=23848016.314151175; sampled logits L2
 minmax_int8,WikiText-2/matrix/pilot-verify-20261206-185212/pilot,766,373.577334223,0.261169654,2654527291,ThanhVien1; PPL=13.845718979020377; sampled logits L2
-fp32_reference,WikiText-2/group_asym/gasym-20261206-131902/full,298876,0,0.509497702,6882415323,ThanhVien1; PPL=11.579419803644045; sampled logits L2
-group128_asym_int4,WikiText-2/group_asym/gasym-20261206-131902/full,298876,33882.5411934,0.506872373,2038007243,ThanhVien3; PPL=16.255119673132757; sampled logits L2
-fp32_reference,WikiText-2/group_asym/gasym-20261206-154508/full,298876,0,0.510727321,6882415323,ThanhVien1; PPL=11.579419803644045; sampled logits L2
-group128_asym_int4,WikiText-2/group_asym/gasym-20261206-154508/full,298876,23413.3792049,0.510381222,2004977043,ThanhVien3; PPL=14.151181137250092; sampled logits L2
 fp32_reference,WikiText-2/group_asym/gasym-20261206-160353/full,298876,0,0.503654231,6882415323,ThanhVien1; PPL=11.579419803644045; sampled logits L2
 group128_asym_int4,WikiText-2/group_asym/gasym-20261206-160353/full,298876,23413.3792049,0.509230576,2004977043,ThanhVien3; PPL=14.151181137250092; sampled logits L2
-lambda5-lambda1/INT4,WikiText-2/full/tv3-20261205-231213,298876,-1.15766927227,,,"ThanhVien3; paired NLL/token CI [-1.190625123824959, -1.127411032365361]"
-lambda5-lambda1/INT4,WikiText-2/pilot/tv3-20261205-231213,766,-0.955827512281,,,"ThanhVien3; paired NLL/token CI [-0.9833284458664505, -0.9283265786965235]"
 lambda5-lambda1/INT4,WikiText-2/full/tv3-20261206-160353,298876,-1.15766927227,,,"ThanhVien3; paired NLL/token CI [-1.190625123824959, -1.127411032365361]"

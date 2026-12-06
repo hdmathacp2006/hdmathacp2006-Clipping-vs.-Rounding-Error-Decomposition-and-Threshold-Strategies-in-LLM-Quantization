@@ -117,14 +117,6 @@ def verify_no_duplicate_scored_tokens(
     WindowBuilder.verify_no_duplicates(windows, doc_lengths)
 
 
-def group_windows_by_length(
-    windows: Sequence[TokenWindow],
-    batch_size: int,
-) -> list[list[TokenWindow]]:
-    """Compatibility wrapper calling ``WindowBuilder.group_by_length(...)``."""
-    return WindowBuilder.group_by_length(windows, batch_size)
-
-
 @runtime_checkable
 class LogitsModel(Protocol):
     """Minimal protocol abstracting a causal LM for deterministic evaluation."""
