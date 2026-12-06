@@ -122,3 +122,27 @@ def test_groupwise_edge_cases_and_synthetic_generator() -> None:
     a = SyntheticGenerator.laplace_with_outliers(seed=23, size=256, fraction=0.05, severity=8.0)
     b = SyntheticGenerator.laplace_with_outliers(seed=23, size=256, fraction=0.05, severity=8.0)
     assert np.array_equal(a, b)
+
+
+def test_complexity_benchmark_dispatches_group128_asym_quantize(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify benchmark() dispatches group128_asym quantize phase to quantize_groupwise_asym."""
+    import src.experiments as exp
+
+    called: list[str] = []
+    orig_asym = exp.quantize_groupwise_asym
+
+    def spy_asym(*args, **kwargs):
+        called.append("group128_asym")
+        return orig_asym(*args, **kwargs)
+
+    monkeypatch.setattr(exp, "quantize_groupwise_asym", spy_asym)
+    settings = {
+        "seed": 23,
+        "quantization": {"group_size": 128, "aciq_iterations": 16},
+        "bits": 4,
+        "chunk": 4096,
+        "repeats": 1,
+    }
+    rows = exp.benchmark(("group128_asym", "quantize", 256, settings))
+    assert len(rows) == 1
+    assert called == ["group128_asym"]

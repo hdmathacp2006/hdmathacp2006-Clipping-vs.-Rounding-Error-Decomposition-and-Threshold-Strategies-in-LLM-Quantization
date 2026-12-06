@@ -34,7 +34,13 @@ from src.io import (
     write_json,
 )
 from src.ops import NUMPY_OPS, ops_for
-from src.quantize import ErrorBreakdown, qmax_for_bits, quantize_groupwise_numpy, quantize_tensor
+from src.quantize import (
+    ErrorBreakdown,
+    qmax_for_bits,
+    quantize_groupwise_asym,
+    quantize_groupwise_numpy,
+    quantize_tensor,
+)
 from src.strategies import (
     ClipStrategy,
     Group128Asym,
@@ -240,6 +246,8 @@ def benchmark(job: tuple[str, str, int, dict[str, Any]]) -> list[dict[str, Any]]
             selector.select(request)
         elif method == "group128_quant":
             quantize_groupwise_numpy(values, settings["bits"], selector.group_size)
+        elif method == "group128_asym":
+            quantize_groupwise_asym(values, settings["bits"], selector.group_size, ops=NUMPY_OPS)
         else:
             quantize_tensor(values, settings["bits"], threshold)
         rows.append(
