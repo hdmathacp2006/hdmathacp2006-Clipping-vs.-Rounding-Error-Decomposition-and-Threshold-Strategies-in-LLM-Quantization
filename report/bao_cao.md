@@ -21,13 +21,34 @@ Các phép lượng tử nguyên đều đối xứng và zero point bằng 0. B
 
 Clipping MSE đo sai khác từ trọng số gốc đến giá trị đã kẹp. Rounding MSE đo từ giá trị đã kẹp đến giá trị tái tạo. Tổng MSE đo trực tiếp từ trọng số gốc đến giá trị tái tạo. Mọi đại lượng đều chia số trọng số thật. Hạng chéo được ghi để kiểm tra phân rã.
 
-[Đường quét](../results/a3/percentile_sweep.csv), [cực tiểu trên lưới](../results/a3/threshold_minima.csv) và [điểm bốn selector](../results/a3/method_comparison.csv) được sinh từ cùng fixture và bit-width. MinMax, ACIQ và histogram chia sẻ đường quét per-tensor. Với Group128, cùng một phân vị được áp dụng riêng trong từng nhóm. Cực tiểu chỉ xác định trong tập điểm đã đo. Trên mẫu gốc INT4, cực tiểu per-tensor nằm ở P99,25 với MSE 3,8322 × 10⁻⁵. Cực tiểu group-wise nằm ở P99,75 với MSE 2,8940 × 10⁻⁵. Rounding lớn hơn clipping tại cả hai điểm. P100 của Group128 có MSE 3,2710 × 10⁻⁵ trên cùng mẫu. Phần PPL và logits mới đọc từ ma trận Modal sau khi có snapshot full.
+[Đường quét](../results/a3/percentile_sweep.csv), [cực tiểu trên lưới](../results/a3/threshold_minima.csv) và [điểm bốn selector](../results/a3/method_comparison.csv) được sinh từ cùng fixture và bit-width. MinMax, ACIQ và histogram chia sẻ đường quét per-tensor. Với Group128, cùng một phân vị được áp dụng riêng trong từng nhóm. Cực tiểu chỉ xác định trong tập điểm đã đo. Trên mẫu gốc INT4, cực tiểu per-tensor nằm ở P99,25 với MSE 3,8322 × 10⁻⁵. Cực tiểu group-wise nằm ở P99,75 với MSE 2,8940 × 10⁻⁵. Rounding lớn hơn clipping tại cả hai điểm. P100 của Group128 có MSE 3,2710 × 10⁻⁵ trên cùng mẫu.
+
+
+
+### Hệ quả trên toàn mô hình
+
+Ma trận `a3-matrix-20261206-003232` dùng cùng 62 tài liệu và 298.876 token của WikiText-2 trên một A100 80GB PCIe. Logits L2 là chuẩn trên các vị trí được lấy mẫu giống nhau. Thời gian là trung vị của các lượt forward đo theo cùng quy trình. Byte là dung lượng các tệp trọng số đã lưu. [Bảng số gốc](../results/matrix/a3-matrix-20261206-003232/full/format_comparison.csv).
+
+| Cấu hình | Perplexity | Logits L2 | Forward (s) | Trọng số (byte) |
+|---|---:|---:|---:|---:|
+| FP32 đối chứng | 11,58 | 0,00 | 0,51456 | 6.882.415.323 |
+| FP16 lưu trữ | 11,58 | 0,24 | 0,51232 | 4.063.557.850 |
+| INT4 MinMax | 16.250.839,00 | 218.556,95 | 0,51277 | 1.949.883.259 |
+| INT4 ACIQ | 85,69 | 67.303,23 | 0,51687 | 1.949.885.411 |
+| INT4 Histogram | 85,90 | 70.003,78 | 0,51410 | 1.949.885.291 |
+| INT4 Group128 | 14,50 | 26.805,95 | 0,51515 | 1.993.944.835 |
+| INT8 MinMax | 12,35 | 11.667,62 | 0,51701 | 2.654.527.267 |
+| INT8 ACIQ | 12,64 | 23.131,85 | 0,51900 | 2.654.529.075 |
+| INT8 Histogram | 12,11 | 17.617,95 | 0,51603 | 2.654.529.027 |
+| INT8 Group128 | 11,63 | 2.341,81 | 0,51585 | 2.698.588.435 |
+
+Ở INT4, Group128 đạt perplexity 14,50, thấp nhất trong bốn cấu hình INT4. So với Histogram INT4, tệp Group128 lớn hơn 44.059.544 byte, khoảng 2,26% dung lượng trọng số toàn mô hình. Ở INT8, MinMax có perplexity thấp hơn ACIQ dù MSE trọng số cao hơn. Đây là bằng chứng thêm rằng MSE trọng số và chất lượng dự đoán có thể xếp hạng khác nhau. [Phép đo cùng điều kiện](../results/matrix/a3-matrix-20261206-003232/full/format_comparison.csv).
 
 ## 4. Độ phức tạp và chi phí
 
 Chọn MinMax bằng một phép giảm cực đại tốn tuyến tính theo số trọng số. ACIQ thêm số vòng chia đôi cố định sau phép thống kê. Histogram thêm bước tính điểm theo số bin. Nhánh NumPy dùng mảng cạnh bin nên cấu trúc nội bộ của NumPy cũng ảnh hưởng thời gian. Group128 đọc trọng số và tính cực đại theo nhóm, rồi dùng thêm mảng scale theo số nhóm. Quantize và phân rã sai số tạo các mảng tuyến tính theo số trọng số.
 
-[Số đo từng lần](../results/tv3/complexity_loglog.csv) và [hồi quy theo pha và phương án](../results/tv3/complexity_slopes.csv) được đo trên CPU với tiến trình riêng mỗi cỡ. Thời gian dùng trung vị. Peak RSS gồm bộ nhớ nền, đầu vào và cấp phát tạm, nên độ dốc trong dải đo có thể thấp hơn bậc của phần tăng thêm. [Quét cỡ nhóm](../results/a3/group_size_sweep.csv) ghi số byte gói NPZ fixture gồm mã, scale FP32 và metadata. Số byte toàn mô hình đến từ serializer SHA-256 theo từng run Modal.
+[Số đo từng lần](../results/tv3/complexity_loglog.csv) và [hồi quy theo pha và phương án](../results/tv3/complexity_slopes.csv) được đo trên CPU với tiến trình riêng mỗi cỡ. Thời gian dùng trung vị. Peak RSS gồm bộ nhớ nền, đầu vào và cấp phát tạm, nên độ dốc trong dải đo có thể thấp hơn bậc của phần tăng thêm. [Quét cỡ nhóm](../results/a3/group_size_sweep.csv) ghi số byte gói NPZ fixture gồm mã, scale FP32 và metadata. [Số byte toàn mô hình](../results/matrix/a3-matrix-20261206-003232/full/format_comparison.csv) đo từ các tệp được serializer ghi ra. SHA-256 kiểm tra toàn vẹn của snapshot kết quả. Các biến thể được phục hồi về FP32 trước forward, nên kết quả thời gian mô tả quy trình này. Mọi cấu hình full dùng cùng GPU trong run, còn pilot dùng bản SXM4.
 
 ## 5. Ưu điểm và nhược điểm
 
@@ -58,4 +79,4 @@ Cặp Modal đã có dùng bootstrap ghép cặp theo tài liệu. Mỗi lượt
 
 ## 8. Hạn chế, dự đoán sai và điều sẽ làm khác
 
-Ba dự đoán TV3 đã ghi phù hợp với phép đo đã thực hiện. Trên fixture, tăng λ làm ngưỡng không giảm và clipping không tăng ở lưới đã thử. Ở INT4, λ=5 tăng MSE và giảm clipping so với λ=1, còn bước lượng tử tăng sau khi tăng outlier. Trên WikiText, λ=5 giảm NLL/token trong cặp mới. Đối chiếu từ [dự đoán](du_doan.md), [sweep fixture](../results/tv3/lambda_sweep.csv) và [CI Modal](../results/tv3/tv3-20261205-231213/full/uncertainty_ci.csv). Phép quét fixture chưa đại diện cho mọi lớp. Cực tiểu có thể dịch nếu đổi lưới. Snapshot kỹ thuật cũ và ma trận mới phải được đọc theo định nghĩa riêng của cột thời gian và dung lượng. Sau khi có ma trận full, cập nhật so sánh cùng điều kiện giữa các định dạng và biên dịch bản PDF nộp.
+Ba dự đoán TV3 đã ghi phù hợp với phép đo đã thực hiện. Trên fixture, tăng λ làm ngưỡng không giảm và clipping không tăng ở lưới đã thử. Ở INT4, λ=5 tăng MSE và giảm clipping so với λ=1, còn bước lượng tử tăng sau khi tăng outlier. Trên WikiText, λ=5 giảm NLL/token trong cặp mới. Đối chiếu từ [dự đoán](du_doan.md), [sweep fixture](../results/tv3/lambda_sweep.csv) và [CI Modal](../results/tv3/tv3-20261205-231213/full/uncertainty_ci.csv). Phép quét fixture chưa đại diện cho mọi lớp. Cực tiểu có thể dịch nếu đổi lưới. Snapshot kỹ thuật cũ và ma trận mới phải được đọc theo định nghĩa riêng của cột thời gian và dung lượng. Kết quả trong cùng ma trận dùng để so sánh thời gian forward. Để đánh giá tăng tốc suy luận INT4/INT8 cần đo với kernel thực thi trực tiếp ở định dạng tương ứng.
