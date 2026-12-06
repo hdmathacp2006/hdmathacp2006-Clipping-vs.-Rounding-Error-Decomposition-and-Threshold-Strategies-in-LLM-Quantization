@@ -5,6 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from scripts.analyze_output_clip import snapshot_rows
 from scripts.plot_lambda import plot
 from scripts.study_lambda import run
 from src.a3_studies import run_a3
@@ -39,6 +40,7 @@ def main():
     )
     main_rows.extend(archived_formats(config))
     main_rows.extend(matrix_results(config))
+    main_rows.extend(snapshot_rows(config))
     from scripts.analyze_pair import analyze
     pairs = config.path("snapshots") / "lambda_pair"
     for manifest in sorted(pairs.glob("*/*-manifest.json")):

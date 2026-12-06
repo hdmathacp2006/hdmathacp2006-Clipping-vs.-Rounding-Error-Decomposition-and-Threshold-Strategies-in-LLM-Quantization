@@ -1,3 +1,4 @@
 data/saved_runs/qwen1p7b-b2/snapshot/*.json -text
 data/saved_runs/lambda_pair/**/*.json -text
 data/saved_runs/matrix/**/*.json -text
+data/saved_runs/output_clip/**/*.json -text

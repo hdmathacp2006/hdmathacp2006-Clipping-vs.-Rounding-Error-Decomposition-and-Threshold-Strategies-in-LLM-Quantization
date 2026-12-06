@@ -244,3 +244,72 @@ def matrix(run_id: str, stage: str = "pilot"):
     write_json(path, payload)
     write_json(folder / "manifest.json", {"files": {path.name: sha256_file(path)}})
     print(folder)
+
+
+@app.function(**resources, gpu=SETTINGS["gpu"], max_containers=1)
+def output_clip_gpu(run_id: str, pilot: bool) -> dict:
+    """Calibrate on WikiText-2 train and evaluate the three selectors on test."""
+    import hashlib
+    import importlib.metadata
+    import tempfile
+    import time
+
+    import torch
+    from huggingface_hub import hf_hub_download
+
+    from src.io import sha256_file
+    from src.output_clip import calibrate
+
+    start = time.perf_counter()
+    assets.reload()
+    asset_root = Path(ASSETS_MOUNT)
+    config = Config.load(Path("/root/qwen-a3/config.yaml"))
+    manifest = read_json(asset_root / "manifest.json")
+    for name in ("model", "dataset"):
+        for field in ("repo", "revision"):
+            if manifest[f"{name}_{field}"] != config[name][field]:
+                raise ValueError(f"Prepared {name} {field} differs from config")
+    test_file = asset_root / manifest["dataset_parquet"]
+    if sha256_file(test_file) != manifest["dataset_sha256"]:
+        raise ValueError("Test parquet checksum mismatch")
+    calibration_file = config["output_clip"]["calibration_file"]
+    if Path(calibration_file).name.split("-")[0] != "train" or calibration_file == config["dataset"]["file"]:
+        raise ValueError("Expected a separate WikiText-2 training split for calibration")
+
+    source = hashlib.sha256()
+    for path in sorted((config.root / "src").glob("*.py")):
+        source.update(path.name.encode() + sha256_file(path).encode())
+    with tempfile.TemporaryDirectory() as temp:
+        folder = Path(temp)
+        parquet = Path(hf_hub_download(repo_id=config["dataset"]["repo"], repo_type="dataset",
+                                       revision=config["dataset"]["revision"], filename=calibration_file,
+                                       local_dir=str(folder / "calibration")))
+        if sha256_file(parquet) == manifest["dataset_sha256"]:
+            raise ValueError("Calibration content matches the evaluation parquet")
+        sweep, curve, calibration = calibrate(config, asset_root, parquet)
+        runner = ExperimentRunner(config, asset_root, folder / "runs", run_id)
+        runner.store.save_artifact("sweep_summary.json", sweep)
+        results = runner.evaluate(pilot=pilot)
+    return dict(run_id=run_id, pilot=pilot, config=config.data, config_fingerprint=config.fingerprint,
+                source_sha256=source.hexdigest(), assets=manifest, calibration=calibration, curve=curve,
+                sweep=sweep, evaluation=results, gpu=torch.cuda.get_device_name(), cuda=torch.version.cuda,
+                packages={p: importlib.metadata.version(p) for p in ("torch", "transformers", "numpy")},
+                gpu_function_seconds=time.perf_counter()-start)
+
+
+@app.local_entrypoint()
+def output_clip(run_id: str, stage: str = "pilot"):
+    """Run output-SSE clipping and persist a separately verified pilot or full snapshot."""
+    from src.io import sha256_file, write_json
+
+    if stage not in ("pilot", "full"):
+        raise ValueError("stage must be pilot or full")
+    folder = run_directory(CONFIG.path("snapshots") / "output_clip", run_id) / stage
+    snapshot = folder / "output_clip.json"
+    if snapshot.exists():
+        raise FileExistsError(snapshot)
+    payload = output_clip_gpu.remote(run_id, stage == "pilot")
+    payload["launcher_sha256"] = sha256_file(Path(__file__))
+    write_json(snapshot, payload)
+    write_json(folder / "manifest.json", {"files": {snapshot.name: sha256_file(snapshot)}})
+    print(folder)
