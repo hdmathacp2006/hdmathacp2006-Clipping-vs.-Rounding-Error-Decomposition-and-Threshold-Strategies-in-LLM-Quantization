@@ -12,8 +12,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any
 
-from src.core.ops import ArrayOps, TensorStats, ops_for
-from src.core.quantize import QuantResult, quantize_tensor
+from src.ops import ArrayOps, TensorStats, ops_for
+from src.quantize import QuantResult, quantize_tensor
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,10 +63,10 @@ class ClipStrategy(ABC):
         return f"{self.__class__.__name__}()"
 
 
-from src.methods.tv1_minmax import MinMax  # noqa: E402
-from src.methods.tv2_aciq import AciqLaplace  # noqa: E402
-from src.methods.tv3_group128_asym import Group128Asym  # noqa: E402
-from src.methods.tv4_group128 import Group128Quant  # noqa: E402
+from src.tv1_minmax import MinMax  # noqa: E402
+from src.tv2_aciq import AciqLaplace  # noqa: E402
+from src.tv3_group128_asym import Group128Asym  # noqa: E402
+from src.tv4_group128 import Group128Quant  # noqa: E402
 
 __all__ = [
     "AciqLaplace",
@@ -107,7 +107,7 @@ def build_all_strategies(quant_cfg: dict[str, Any]) -> dict[str, ClipStrategy]:
 
 def __getattr__(name: str) -> Any:
     if name == "ClipWeightedHistogramMse":
-        from src.experiments.a3_suite import ClipWeightedHistogramMse
+        from src.experiments import ClipWeightedHistogramMse
 
         return ClipWeightedHistogramMse
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

@@ -5,7 +5,6 @@ import csv
 import ctypes
 import hashlib
 import json
-import os
 import sys
 from pathlib import Path
 from typing import Any, Iterable, Sequence

@@ -6,14 +6,15 @@ import math
 import numpy as np
 import pytest
 
-from src.core.evaluator import (
+from src.evaluator import (
     ModelEvaluator,
     ReferenceCache,
     TokenWindow,
+    WindowBuilder,
     build_windows,
     verify_no_duplicate_scored_tokens,
 )
-from src.experiments.stats import paired_document_bootstrap, token_iid_bootstrap
+from src.experiments import paired_document_bootstrap, token_iid_bootstrap
 
 
 class FixedLogitsModel:
@@ -92,3 +93,15 @@ def test_paired_bootstrap_vs_token_iid_width() -> None:
     tok_q = np.repeat(2.0 + shared + delta, block)
     ci_tok = token_iid_bootstrap(tok_ref, tok_q, n_bootstrap=400, confidence=0.95, seed=7)
     assert ci_tok.width < ci1.width
+
+
+def test_window_builder_rejects_invalid_stride_and_groups_by_length() -> None:
+    """Verify WindowBuilder enforces 1 <= stride < context and groups equal-length slices."""
+    with pytest.raises(ValueError, match="stride"):
+        WindowBuilder(context=8, stride=8)
+    builder = WindowBuilder(context=8, stride=4)
+    windows = builder.build([list(range(10)), list(range(6))])
+    batches = builder.group_by_length(windows, batch_size=2)
+    assert sum(len(b) for b in batches) == len(windows)
+    for batch in batches:
+        assert len({len(w.token_ids) for w in batch}) == 1

@@ -6,10 +6,10 @@ import re
 from pathlib import Path
 from typing import Any, Iterator
 
-from src.core.config import Config
-from src.core.io import read_json, sha256_file, write_json
-from src.core.ops import ops_for
-from src.core.quantize import quantize_groupwise, quantize_tensor
+from src.config import Config
+from src.io import read_json, sha256_file, write_json
+from src.ops import ops_for
+from src.quantize import quantize_groupwise, quantize_tensor
 
 
 def prepare_assets(config: Config, assets_root: str | Path) -> dict[str, Any]:
@@ -165,18 +165,7 @@ def dequantize_group_tensor(
     group_size: int,
     zero_points: Any | None = None,
 ) -> Any:
-    """Dequantize a group-wise integer tensor back to ``torch.float32`` of ``shape``.
-
-    Args:
-        codes: Integer ``torch.Tensor`` of quantized codes.
-        scales: 1D float32 tensor of per-group scale factors.
-        shape: Target weight tensor shape.
-        group_size: Elements per scale group.
-        zero_points: Optional 1D uint8 tensor of per-group integer zero-points.
-
-    Returns:
-        Reconstructed ``torch.float32`` tensor of shape ``shape``.
-    """
+    """Dequantize a group-wise integer tensor back to ``torch.float32`` of ``shape``."""
     import math
     import torch
 
@@ -205,20 +194,7 @@ class VariantCodec:
         group_size: int | None = None,
         group_quant_fn: Any | None = None,
     ) -> dict[str, Any]:
-        """Quantize target weights (per-tensor or group-wise), pack INT4, and save Safetensors.
-
-        Args:
-            checkpoint: Source ``Checkpoint`` reader.
-            tensor_names: Weight names to quantize.
-            thresholds: Mapping from tensor name to selected threshold ``c`` (per-tensor).
-            bits: Target integer bit-width (4 or 8).
-            output_path: Destination ``.safetensors`` path.
-            device: Compute device string.
-            group_size: Optional group size (e.g. ``128``) for group-wise quantization.
-
-        Returns:
-            Metadata summary including exact compressed byte size on disk.
-        """
+        """Quantize target weights (per-tensor or group-wise), pack INT4, and save Safetensors."""
         import torch
         from safetensors.torch import save_file
 
@@ -267,15 +243,7 @@ class VariantCodec:
         variant_path: str | Path,
         device: str = "cpu",
     ) -> dict[str, Any]:
-        """Load and dequantize all tensors from a saved Safetensors variant into FP32.
-
-        Args:
-            variant_path: Path to saved ``.safetensors`` variant file.
-            device: Target PyTorch device string.
-
-        Returns:
-            Mapping from tensor name to dequantized ``torch.float32`` tensor.
-        """
+        """Load and dequantize all tensors from a saved Safetensors variant into FP32."""
         import torch
         from safetensors import safe_open
 

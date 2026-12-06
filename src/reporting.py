@@ -6,8 +6,9 @@ from typing import Any, Iterator
 
 import numpy as np
 
-from src.core.config import Config
-from src.core.io import read_csv_rows, read_json, save_table, verify_inventory
+from src.config import Config
+from src.experiments import analyze_lambda_pair
+from src.io import read_csv_rows, read_json, save_table, verify_inventory
 
 
 class ResultReporter:
@@ -114,6 +115,54 @@ class ResultReporter:
                 run = read_json(folder / filename)
                 stage = "pilot" if run["pilot"] else "full"
                 yield from self._emit_eval_table(run, stage, "group_asym")
+
+    def collect_lambda_pairs(self) -> Iterator[dict[str, Any]]:
+        """Validate ``lambda_pair`` snapshots, emit TV3 CSVs, and yield ``ket_qua.csv`` rows."""
+        pairs = self.config.path("snapshots") / "lambda_pair"
+        for manifest in sorted(pairs.glob("*/*-manifest.json")):
+            stage = manifest.name.split("-")[0]
+            if stage not in ("pilot", "full"):
+                continue
+            row = analyze_lambda_pair(manifest.parent, stage, self.config)
+            yield {
+                "phuong_an": "lambda5-lambda1/INT4",
+                "bai_toan": f"WikiText-2/{stage}/{row['run_id']}",
+                "kich_co": row["tokens"],
+                "sai_so": row["delta_nll_per_token"],
+                "thoi_gian_s": "",
+                "bo_nho_byte": "",
+                "ghi_chu": f"ThanhVien3; paired NLL/token CI [{row['ci_low']}, {row['ci_high']}]",
+            }
+
+    @staticmethod
+    def plot_lambda_curve(output: Path) -> None:
+        """Render the INT4 percentile threshold curve from ``lambda_sweep.csv``."""
+        from matplotlib import pyplot as plt
+
+        rows = [
+            row
+            for row in read_csv_rows(output / "lambda_sweep.csv")
+            if (row["case"], row["bits"], row["method"]) == ("original", "4", "percentile")
+        ]
+        thresholds = [float(row["threshold"]) for row in rows]
+        fig, ax = plt.subplots()
+        for metric in ("mse_total", "mse_clip", "mse_round"):
+            ax.plot(thresholds, [float(row[metric]) for row in rows], marker=".", label=metric)
+        best = min(rows, key=lambda row: float(row["mse_total"]))
+        ax.axvline(
+            float(best["threshold"]),
+            linestyle=":",
+            label=f"Minimum on grid: P{best['parameter']}",
+        )
+        ax.set(
+            xlabel="Clipping threshold c",
+            ylabel="Measured MSE",
+            title="Qwen3-1.7B-Base layer 0 k_proj sample, INT4",
+        )
+        ax.legend()
+        fig.tight_layout()
+        fig.savefig(output / "threshold_curve.png", dpi=150)
+        plt.close(fig)
 
     @staticmethod
     def write_figures(folder: Path) -> None:

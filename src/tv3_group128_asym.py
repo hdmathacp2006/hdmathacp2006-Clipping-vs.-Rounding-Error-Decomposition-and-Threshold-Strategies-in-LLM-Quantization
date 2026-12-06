@@ -3,10 +3,9 @@ from __future__ import annotations
 
 from typing import Any
 
-import numpy as np
-
-from src.core.quantize import QuantResult, quantize_groupwise_asym
-from src.methods import ClipStrategy, ThresholdRequest
+from src.ops import ops_for
+from src.quantize import QuantResult, quantize_groupwise_asym
+from src.strategies import ClipStrategy, ThresholdRequest
 
 
 class Group128Asym(ClipStrategy):
@@ -25,47 +24,14 @@ class Group128Asym(ClipStrategy):
     granularity: str = "group_128"
 
     def __init__(self, group_size: int = 128) -> None:
-        """Initialize the group-wise asymmetric quantizer.
-
-        Args:
-            group_size: Number of contiguous elements sharing one ``(scale, zero_point)`` pair.
-        """
+        """Initialize the group-wise asymmetric quantizer."""
         if group_size < 8:
             raise ValueError(f"group_size must be >= 8, got {group_size}.")
         self.group_size = int(group_size)
 
     def select(self, request: ThresholdRequest) -> float:
         """Return the mean group half-range ``E_g[(max(x_g) - min(x_g)) / 2]``."""
-        values = request.values
-        if type(values).__module__.startswith("torch"):
-            import torch
-            from torch.nn.functional import pad
-
-            flat = values.detach().to(dtype=torch.float64).reshape(-1)
-            count = flat.numel()
-            if count == 0:
-                return 0.0
-            groups = pad(flat, (0, -count % self.group_size)).reshape(-1, self.group_size)
-            x_min = groups.amin(dim=1)
-            x_max = groups.amax(dim=1)
-            rem = count % self.group_size
-            if rem:
-                x_min[-1] = groups[-1, :rem].amin()
-                x_max[-1] = groups[-1, :rem].amax()
-            return float((0.5 * (x_max - x_min)).mean().item())
-
-        flat = np.asarray(values, dtype=np.float64).ravel()
-        count = flat.size
-        if not count:
-            return 0.0
-        groups = np.pad(flat, (0, -count % self.group_size)).reshape(-1, self.group_size)
-        x_min = np.min(groups, axis=1)
-        x_max = np.max(groups, axis=1)
-        rem = count % self.group_size
-        if rem:
-            x_min[-1] = np.min(groups[-1, :rem])
-            x_max[-1] = np.max(groups[-1, :rem])
-        return float(np.mean(0.5 * (x_max - x_min)))
+        return ops_for(request.values).group_half_range_mean(request.values, self.group_size)
 
     def quantize_with_scales_and_zps(
         self, request: ThresholdRequest

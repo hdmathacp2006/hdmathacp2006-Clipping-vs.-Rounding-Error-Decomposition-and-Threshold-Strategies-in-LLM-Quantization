@@ -4,17 +4,17 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from src.core.ops import NUMPY_OPS
-from src.core.quantize import qmax_for_bits, quantize_tensor
-from src.methods import ClipWeightedHistogramMse, ThresholdRequest
+from src.ops import NUMPY_OPS
+from src.quantize import qmax_for_bits, quantize_tensor
+from src.strategies import ClipWeightedHistogramMse, ThresholdRequest
 
 
 def test_build_all_strategies_has_four_canonical_methods() -> None:
     """Verify the canonical four A3 strategies (one per team member)."""
     from pathlib import Path
 
-    from src.core.config import Config
-    from src.methods import build_all_strategies
+    from src.config import Config
+    from src.strategies import build_all_strategies
 
     cfg = Config.load(Path(__file__).resolve().parents[1] / "config.yaml")
     assert tuple(build_all_strategies(cfg["quantization"])) == (
@@ -69,9 +69,9 @@ def test_group128_asym_integer_zp_preserves_zero_and_beats_fixture_mse() -> None
     """Verify Group128Asym uses integer zero-point (Q(0)==0), excludes tail padding, and cuts INT4 MSE >30%."""
     from pathlib import Path
 
-    from src.experiments.a3_suite import fixture
-    from src.core.config import Config
-    from src.methods import Group128Asym, Group128Quant
+    from src.config import Config
+    from src.experiments import fixture
+    from src.strategies import Group128Asym, Group128Quant
 
     rng = np.random.default_rng(99)
     x = rng.uniform(-0.3, 0.7, size=128 * 2 + 17)
@@ -101,3 +101,24 @@ def test_modal_group_asym_entrypoint_available() -> None:
 
     assert callable(run_modal.group_asym)
     assert hasattr(run_modal.strategy_gpu, "remote")
+
+
+def test_groupwise_edge_cases_and_synthetic_generator() -> None:
+    """Verify empty inputs, invalid parameters, and SyntheticGenerator determinism."""
+    from src.experiments import SyntheticGenerator
+    from src.quantize import quantize_groupwise, quantize_groupwise_asym
+
+    empty = np.array([], dtype=np.float64)
+    res_sym, scales_sym = quantize_groupwise(empty, bits=4, group_size=128)
+    assert res_sym.breakdown.n == 0 and scales_sym.size == 0
+    res_asym, scales_asym, zps_asym = quantize_groupwise_asym(empty, bits=4, group_size=128)
+    assert res_asym.breakdown.n == 0 and scales_asym.size == 0 and zps_asym.size == 0
+
+    with pytest.raises(ValueError, match="Group size"):
+        quantize_groupwise(np.ones(4), bits=4, group_size=0)
+    with pytest.raises(ValueError, match="Unsupported bit-width"):
+        quantize_groupwise_asym(np.ones(4), bits=3, group_size=4)
+
+    a = SyntheticGenerator.laplace_with_outliers(seed=23, size=256, fraction=0.05, severity=8.0)
+    b = SyntheticGenerator.laplace_with_outliers(seed=23, size=256, fraction=0.05, severity=8.0)
+    assert np.array_equal(a, b)

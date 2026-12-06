@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import math
 
-from src.core.ops import ops_for
-from src.core.quantize import qmax_for_bits
-from src.methods import ClipStrategy, ThresholdRequest
+from src.ops import ops_for
+from src.quantize import qmax_for_bits
+from src.strategies import ClipStrategy, ThresholdRequest
 
 
 class AciqLaplace(ClipStrategy):
@@ -26,24 +26,13 @@ class AciqLaplace(ClipStrategy):
     granularity: str = "per_tensor"
 
     def __init__(self, iterations: int = 64) -> None:
-        """Initialize the ACIQ-Laplace bisection solver.
-
-        Args:
-            iterations: Number of bisection steps (64 achieves ~1e-16 accuracy).
-        """
+        """Initialize the ACIQ-Laplace bisection solver."""
         if iterations < 8:
             raise ValueError(f"ACIQ bisection requires >= 8 iterations, got {iterations}.")
         self.iterations = int(iterations)
 
     def optimal_alpha_ratio(self, bits: int) -> float:
-        """Solve ``u * exp(u) = 12 * qmax^2`` for ``u = c* / b`` via bisection.
-
-        Args:
-            bits: Target integer bit-width.
-
-        Returns:
-            Dimensionless optimal clipping ratio ``u = c* / b``.
-        """
+        """Solve ``u * exp(u) = 12 * qmax^2`` for ``u = c* / b`` via bisection."""
         target = math.log(12.0) + 2.0 * math.log(qmax_for_bits(bits))
         lower, upper = 0.0, max(1.0, target)
         for _ in range(self.iterations):
@@ -55,14 +44,7 @@ class AciqLaplace(ClipStrategy):
         return (lower + upper) / 2.0
 
     def select(self, request: ThresholdRequest) -> float:
-        """Return analytical Laplace clipping threshold ``min(u* * b, max |x|)``.
-
-        Args:
-            request: Threshold selection request.
-
-        Returns:
-            Clipping threshold ``c`` in ``[0.0, max_abs]``.
-        """
+        """Return analytical Laplace clipping threshold ``min(u* * b, max |x|)``."""
         stats = request.resolved_stats(ops_for(request.values))
         return min(self.optimal_alpha_ratio(request.bits) * stats.mean_abs, stats.max_abs)
 
