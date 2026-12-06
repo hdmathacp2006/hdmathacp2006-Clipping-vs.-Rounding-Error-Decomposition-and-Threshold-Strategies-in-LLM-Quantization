@@ -240,8 +240,7 @@ def benchmark(job: tuple[str, str, int, dict[str, Any]]) -> list[dict[str, Any]]
     request = ThresholdRequest(values, settings["bits"], chunk_elements=settings["chunk"])
     threshold = float(np.max(np.abs(values)))
     rows: list[dict[str, Any]] = []
-    for repeat in range(settings["repeats"]):
-        start = perf_counter()
+    def operation() -> None:
         if phase == "select":
             selector.select(request)
         elif method == "group128_quant":
@@ -250,16 +249,33 @@ def benchmark(job: tuple[str, str, int, dict[str, Any]]) -> list[dict[str, Any]]
             quantize_groupwise_asym(values, settings["bits"], selector.group_size, ops=NUMPY_OPS)
         else:
             quantize_tensor(values, settings["bits"], threshold)
+    baseline = host_peak_rss_bytes()
+    for repeat in range(settings["repeats"]):
+        start = perf_counter()
+        operation()
+        elapsed = perf_counter() - start
         rows.append(
             {
                 "method": method,
                 "phase": phase,
                 "size": size,
                 "repeat": repeat,
-                "seconds": perf_counter() - start,
+                "seconds": elapsed,
                 "peak_rss_bytes": host_peak_rss_bytes(),
+                "baseline_rss_bytes": baseline,
             }
         )
+    if settings.get("trace_allocations"):
+        import tracemalloc
+
+        tracemalloc.start()
+        try:
+            operation()
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        for row in rows:
+            row["peak_traced_bytes"] = peak
     return rows
 
 
@@ -270,8 +286,8 @@ class ComplexityBenchmark:
         """Initialize benchmark parameters from ``config``."""
         self.config = config
 
-    def run(self) -> None:
-        """Run bootstrap coverage and empirical complexity CPU benchmarks."""
+    def run(self) -> list[dict]:
+        """Write scaling samples, medians and fitted slopes."""
         analysis = self.config["analysis"]
         folder = self.config.path("results") / "tv3"
         save_table(folder / "coverage.csv", coverage(analysis))
@@ -282,7 +298,9 @@ class ComplexityBenchmark:
             "bits": q["bits"][0],
             "chunk": q["chunk_elements"],
             "repeats": analysis["complexity_repeats"],
+            "trace_allocations": True,
         }
+        summaries = []
         rows: list[dict[str, Any]] = []
         slopes: list[dict[str, Any]] = []
         for method in build_all_strategies(q):
@@ -297,11 +315,17 @@ class ComplexityBenchmark:
                             size,
                             float(np.median([r["seconds"] for r in samples])),
                             samples[-1]["peak_rss_bytes"],
+                            samples[-1]["peak_traced_bytes"],
                         )
                     )
+                    n, seconds, rss, traced = medians[-1]
+                    summaries.append(dict(method=method, phase=phase, size=n,
+                                          median_seconds=seconds, peak_rss_bytes=rss,
+                                          baseline_rss_bytes=samples[-1]["baseline_rss_bytes"],
+                                          peak_traced_bytes=traced))
                 for minimum in (min(analysis["complexity_sizes"]), analysis["large_n_minimum"]):
                     subset = np.asarray([row for row in medians if row[0] >= minimum])
-                    for index, metric in enumerate(("seconds", "peak_rss_bytes"), start=1):
+                    for index, metric in enumerate(("seconds", "peak_rss_bytes", "peak_traced_bytes"), start=1):
                         if np.any(subset[:, index] <= 0):
                             raise RuntimeError(f"Unavailable measurement: {metric}")
                         slope, r2 = log_log_slope(subset[:, 0], subset[:, index])
@@ -317,6 +341,8 @@ class ComplexityBenchmark:
                         )
         save_table(folder / "complexity_loglog.csv", rows)
         save_table(folder / "complexity_slopes.csv", slopes)
+        save_table(folder / "complexity_summary.csv", summaries)
+        return summaries
 
     def __repr__(self) -> str:
         """Return a concise representation of the benchmark runner."""
@@ -412,7 +438,8 @@ def percentile_curves(config: Config, values: np.ndarray):
                 threshold = float(np.quantile(np.abs(tensor), percentile))
                 per_tensor = quantize_tensor(tensor, bits, threshold)
                 grouped, _ = quantize_groupwise_numpy(tensor, bits, group_size, percentile=percentile)
-                for granularity, measured in (("tensor", per_tensor), ("group", grouped)):
+                asymmetric, _, _ = quantize_groupwise_asym(tensor, bits, group_size, percentile=percentile)
+                for granularity, measured in (("tensor", per_tensor), ("group", grouped), ("group_asym", asymmetric)):
                     yield dict(
                         case=case,
                         bits=bits,
@@ -502,6 +529,8 @@ def group_size_sweep(config: Config, values: np.ndarray):
                 mean_scale=measured.scale,
                 fixture_npz_bytes=size_bytes,
                 bits_per_weight=8 * size_bytes / values.size,
+                bits_per_weight_fp32_scales=bits + 32 * scales.size / values.size,
+                bits_per_weight_fp16_scales=bits + 16 * scales.size / values.size,
                 **measured.breakdown.to_row(),
             )
 
@@ -546,7 +575,7 @@ def decision_study(config: Config):
     analysis = config["analysis"]
     methods = build_all_strategies(config["quantization"])
     raw, grouped, pair_summaries = [], {}, []
-    for seed in settings["regime_seeds"]:
+    for seed in range(settings["regime_seed"], settings["regime_seed"] + settings["regime_repeats"]):
         for fraction in settings["outlier_fractions"]:
             for severity in settings["outlier_severities"]:
                 tensor = SyntheticGenerator.laplace_with_outliers(
@@ -626,9 +655,9 @@ def plot_a3(folder: Path, curves, method_rows) -> None:
     from matplotlib import pyplot as plt
 
     cases = sorted({row["bits"] for row in curves})
-    fig, axes = plt.subplots(2, len(cases), figsize=(5 * len(cases), 8), squeeze=False)
+    fig, axes = plt.subplots(3, len(cases), figsize=(5 * len(cases), 11), squeeze=False)
     for index, bits in enumerate(cases):
-        for axis, granularity in zip(axes[:, index], ("tensor", "group")):
+        for axis, granularity in zip(axes[:, index], ("tensor", "group", "group_asym")):
             rows = [
                 r
                 for r in curves
@@ -651,11 +680,13 @@ def plot_a3(folder: Path, curves, method_rows) -> None:
             for row in method_rows:
                 if row["case"] != "original" or row["bits"] != bits:
                     continue
-                grouped = row["method"] in ("group128_quant", "group128_asym")
-                if grouped == (granularity == "group"):
-                    axis.scatter(100 if grouped else row["threshold"], row["mse_total"], label=row["method"])
+                method_granularity = {"group128_quant": "group", "group128_asym": "group_asym"}.get(
+                    row["method"], "tensor"
+                )
+                if method_granularity == granularity:
+                    axis.scatter(100 if granularity != "tensor" else row["threshold"], row["mse_total"], label=row["method"])
             axis.set(
-                xlabel="Within-group percentile" if granularity == "group" else "Threshold",
+                xlabel="Within-group percentile" if granularity != "tensor" else "Threshold",
                 ylabel="Measured MSE",
                 title=f"INT{bits} | {granularity}",
             )
@@ -688,6 +719,9 @@ def run_a3(config: Config) -> list[dict]:
     for name, rows in tables.items():
         save_table(folder / f"{name}.csv", rows)
     plot_a3(folder, curves, methods)
+    from src.controlled_studies import write_controlled_studies
+
+    write_controlled_studies(config, values, tables["group_size_sweep"])
     return methods
 
 
@@ -1143,6 +1177,26 @@ class EvaluationStage:
                 for name, orig in checkpoint.iter_tensors(tensor_names, device="cpu"):
                     state_dict[name].copy_(orig.to(device=device, dtype=state_dict[name].dtype))
 
+    def _score_variant(self, evaluator: ModelEvaluator, label: str) -> dict:
+        import torch
+
+        device = evaluator.model.device
+        if str(device).startswith("cuda"):
+            torch.cuda.reset_peak_memory_stats(device)
+        score = evaluator.evaluate(reference=False, label=label, batch_size=int(self.config["evaluation"]["batch_size"]))
+        if str(device).startswith("cuda"):
+            score["forward_peak_allocated_bytes"] = torch.cuda.max_memory_allocated(device)
+        return score
+
+    @staticmethod
+    def _load_storage_weights(state_dict: dict, path: Path) -> None:
+        import torch
+
+        stored = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
+        with no_grad_context():
+            for name, value in stored.items():
+                state_dict[name].copy_(value)
+
     def run(self, sweep_summary: dict[str, Any], pilot: bool, device: str) -> dict[str, Any]:
         """Evaluate FP32 baseline and quantized variants on WikiText-2 windows."""
         eval_cfg = self.config["evaluation"]
@@ -1172,6 +1226,14 @@ class EvaluationStage:
         ref = evaluator.evaluate(reference=True, label="fp32_ref", batch_size=batch_size)
         ref["inference_timing"] = qwen.inference_seconds(windows, eval_cfg)
         ref["windows_sha256"] = window_hash.hexdigest()
+        if eval_cfg.get("repeat_fp32_reference", False):
+            repeat = self._score_variant(evaluator, "fp32_reference_repeat")
+            if "forward_peak_allocated_bytes" in repeat:
+                ref["forward_peak_allocated_bytes"] = repeat["forward_peak_allocated_bytes"]
+            ref["fp32_repeat_max_doc_nll_per_token_delta"] = max(
+                abs(a["nll"] - b["nll"]) / a["tokens"]
+                for a, b in zip(ref["doc_stats"], repeat["doc_stats"], strict=True)
+            )
         results: dict[str, Any] = {"fp32_reference": ref}
         print_progress(
             0, len(sweep_summary), "fp32_reference", f"PPL={ref['ppl']:.4f} | {ref['elapsed_s']:.1f}s"
@@ -1188,7 +1250,6 @@ class EvaluationStage:
         reference_path = weight_dir / "fp32.pt"
         torch.save(state_dict, reference_path)
         ref["model_weight_bytes"] = reference_path.stat().st_size
-        reference_path.unlink()
         target_set = set(tensor_names)
         shared_path = weight_dir / "unquantized.pt"
         torch.save({k: v for k, v in state_dict.items() if k not in target_set}, shared_path)
@@ -1202,12 +1263,17 @@ class EvaluationStage:
             variant_file, variant_bytes = self.ensure_variant_file(
                 checkpoint, codec, tensor_names, key, entry, device
             )
+            qwen.synchronize()
+            restore_start = perf_counter()
             restored = codec.restore_variant(variant_file, device="cpu")
             with no_grad_context():
                 for k, v in restored.items():
                     state_dict[k].copy_(v.to(device=device, dtype=state_dict[k].dtype))
             del restored
-            eval_res = evaluator.evaluate(reference=False, label=key, batch_size=batch_size)
+            qwen.synchronize()
+            restore_seconds = perf_counter() - restore_start
+            eval_res = self._score_variant(evaluator, key)
+            eval_res["restore_seconds"] = restore_seconds
             eval_res["inference_timing"] = qwen.inference_seconds(windows, eval_cfg)
             eval_res["delta_ppl"] = eval_res["ppl"] - ref["ppl"]
             eval_res["variant_bytes"] = variant_bytes
@@ -1222,27 +1288,29 @@ class EvaluationStage:
             )
             self.restore_original_weights(state_dict, backup, checkpoint, tensor_names, device)
             clear_cuda_cache(device)
-        if eval_cfg.get("include_fp16_storage", False):
-            fp16_path = weight_dir / "fp16.pt"
-            torch.save(
-                {
-                    k: v.to(device="cpu", dtype=torch.float16) if v.is_floating_point() else v.cpu()
-                    for k, v in state_dict.items()
-                },
-                fp16_path,
-            )
-            stored_bytes = fp16_path.stat().st_size
-            stored = torch.load(fp16_path, map_location="cpu", weights_only=True)
-            with no_grad_context():
-                for name, value in stored.items():
-                    state_dict[name].copy_(value)
-            del stored
-            fp16 = evaluator.evaluate(reference=False, label="float16_storage", batch_size=batch_size)
-            fp16["inference_timing"] = qwen.inference_seconds(windows, eval_cfg)
-            fp16["model_weight_bytes"] = stored_bytes
-            fp16["delta_ppl"] = fp16["ppl"] - ref["ppl"]
-            results["float16_storage"] = fp16
-            fp16_path.unlink()
+        float_modes = [
+            ("float16_storage", torch.float16, "include_fp16_storage"),
+            ("bfloat16_storage", torch.bfloat16, "include_bfloat16_storage"),
+        ]
+        for index, (label, dtype, _) in enumerate(mode for mode in float_modes if eval_cfg.get(mode[2])):
+            if index:
+                self._load_storage_weights(state_dict, reference_path)
+            path = weight_dir / f"{label}.pt"
+            torch.save({k: v.to(device="cpu", dtype=dtype) if v.is_floating_point() else v.cpu()
+                        for k, v in state_dict.items()}, path)
+            qwen.synchronize()
+            restore_start = perf_counter()
+            self._load_storage_weights(state_dict, path)
+            qwen.synchronize()
+            restore_seconds = perf_counter() - restore_start
+            result = self._score_variant(evaluator, label)
+            result["inference_timing"] = qwen.inference_seconds(windows, eval_cfg)
+            result["model_weight_bytes"] = path.stat().st_size
+            result["delta_ppl"] = result["ppl"] - ref["ppl"]
+            result["restore_seconds"] = restore_seconds
+            results[label] = result
+            path.unlink()
+        reference_path.unlink()
         return results
 
 

@@ -145,7 +145,7 @@ def lambda_gpu(weight: int, pilot: bool, run_id: str) -> dict:
             or asset_manifest["dataset_revision"] != config["dataset"]["revision"]):
         raise ValueError("Prepared assets differ from the configured revisions")
     source = hashlib.sha256()
-    for path in sorted(sorted((config.root / "src").rglob("*.py"))):
+    for path in sorted((config.root / "src").rglob("*.py")):
         source.update(path.name.encode() + sha256_file(path).encode())
     with tempfile.TemporaryDirectory() as work:
         runner = ExperimentRunner(config, Path(ASSETS_MOUNT), work, run_id)
@@ -195,7 +195,7 @@ def lambda_pair(run_id: str, stage: str = "pilot", weight: int = 0):
 
 @app.function(**resources, gpu=SETTINGS["gpu"], max_containers=1)
 def matrix_gpu(run_id: str, pilot: bool) -> dict:
-    """Measure all four integer strategies and FP16 storage against one FP32 reference."""
+    """Measure integer and floating-point storage variants against one FP32 reference."""
     import hashlib
     import importlib.metadata
     import tempfile
@@ -219,21 +219,27 @@ def matrix_gpu(run_id: str, pilot: bool) -> dict:
     if sha256_file(asset_dir / asset_manifest["dataset_parquet"]) != asset_manifest["dataset_sha256"]:
         raise ValueError("Dataset checksum mismatch")
 
-    config.data["evaluation"]["include_fp16_storage"] = True
+    config.data["evaluation"].update(
+        include_fp16_storage=True, include_bfloat16_storage=True, repeat_fp32_reference=True,
+    )
     config = Config(config.root, config.data, compute_fingerprint(config.data))
     source = hashlib.sha256()
-    for path in sorted(sorted((config.root / "src").rglob("*.py"))):
+    for path in sorted((config.root / "src").rglob("*.py")):
         source.update(path.name.encode() + sha256_file(path).encode())
     with tempfile.TemporaryDirectory() as work:
         runner = ExperimentRunner(config, asset_dir, work, run_id)
+        sweep_start = time.perf_counter()
         sweep = runner.sweep()
+        evaluation_start = time.perf_counter()
         evaluation = runner.evaluate(pilot=pilot)
+        evaluation_seconds = time.perf_counter() - evaluation_start
     return dict(run_id=run_id, pilot=pilot, config_fingerprint=config.fingerprint, config=config.data,
-                source_sha256=source.hexdigest(), assets=asset_manifest,
+                source_sha256=source.hexdigest(), assets=asset_manifest, strategy_names=list(STRATEGY_NAMES),
                 packages={name: importlib.metadata.version(name) for name in
                           ("torch", "transformers", "numpy", "safetensors")},
                 gpu=torch.cuda.get_device_name(), cuda=torch.version.cuda,
-                gpu_function_seconds=time.perf_counter()-start, sweep=sweep, evaluation=evaluation)
+                gpu_function_seconds=time.perf_counter()-start, sweep_seconds=evaluation_start-sweep_start,
+                evaluation_seconds=evaluation_seconds, sweep=sweep, evaluation=evaluation)
 
 
 @app.local_entrypoint()
@@ -286,7 +292,7 @@ def strategy_gpu(
     ):
         raise ValueError("Prepared assets differ from the configured revisions")
     source = hashlib.sha256()
-    for path in sorted(sorted((config.root / "src").rglob("*.py"))):
+    for path in sorted((config.root / "src").rglob("*.py")):
         source.update(path.name.encode() + sha256_file(path).encode())
     with tempfile.TemporaryDirectory() as work:
         runner = ExperimentRunner(config, Path(ASSETS_MOUNT), work, run_id)

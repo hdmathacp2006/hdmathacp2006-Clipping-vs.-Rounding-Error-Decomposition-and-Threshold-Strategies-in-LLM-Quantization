@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from src.ops import ops_for
-from src.strategies import ClipStrategy, ThresholdRequest
+from src.strategy import ClipStrategy, ThresholdRequest
 
 
 class MinMax(ClipStrategy):

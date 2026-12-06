@@ -4,6 +4,10 @@ owners:
   aciq_laplace: ThanhVien2
   group128_asym: ThanhVien3
   group128_quant: ThanhVien4
+  clip_weighted_hist: ThanhVien3
+  fp32_reference: ThanhVien1
+  float16_storage: ThanhVien1
+  bfloat16_storage: ThanhVien1
 model:
   repo: Qwen/Qwen3-1.7B-Base
   revision: ea980cb0a6c2ae4b936e82123acc929f1cec04c1
@@ -75,6 +79,9 @@ analysis:
   - 524288
   - 1048576
   - 2097152
+  - 4194304
+  - 8388608
+  - 16777216
   complexity_repeats: 7
   confidence: 0.95
   bootstrap_samples: 2000
@@ -155,7 +162,12 @@ fixture_study:
 a3:
   refinement_percentiles: [0.985, 0.9925, 0.9975, 0.99925, 0.99975]
   group_sizes: [32, 64, 128, 256, 512]
-  regime_seeds: [23, 24, 25, 26, 27]
+  regime_seed: 23
+  regime_repeats: 30
+  reversal_fractions: [0, 0.0009765625, 0.001953125, 0.00390625, 0.0078125, 0.015625, 0.03125]
+  reversal_severities: [4, 8]
+  reversal_group_sizes: [32, 64, 128]
+  center_shifts: [0, 0.0625, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1]
   regime_size: 8192
   decision_bits: 4
   outlier_fractions: [0.001, 0.01, 0.05]

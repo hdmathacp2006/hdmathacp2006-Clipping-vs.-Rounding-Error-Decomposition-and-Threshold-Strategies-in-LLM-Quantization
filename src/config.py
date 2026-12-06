@@ -125,14 +125,8 @@ class Config:
         Returns:
             Owner name string from ``config["owners"]``.
         """
-        owners = self.data["owners"]
-        base = method_name.split("@", 1)[0].split("_", 1)[0]
-        if method_name in owners:
-            return str(owners[method_name])
-        for key, value in owners.items():
-            if method_name.startswith(key) or base == key:
-                return str(value)
-        return str(next(iter(owners.values())))
+        base = method_name.split("@", 1)[0].split("/", 1)[0].removesuffix("_int4").removesuffix("_int8")
+        return str(self.data["owners"][base])
 
     def target_tensor_names(self) -> tuple[str, ...]:
         """Enumerate all target linear projection weight names for Qwen3.

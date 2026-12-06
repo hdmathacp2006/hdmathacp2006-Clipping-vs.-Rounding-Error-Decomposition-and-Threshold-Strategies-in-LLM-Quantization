@@ -5,7 +5,7 @@ from typing import Any
 
 from src.ops import ops_for
 from src.quantize import QuantResult, quantize_groupwise_asym
-from src.strategies import ClipStrategy, ThresholdRequest
+from src.strategy import ClipStrategy, ThresholdRequest
 
 
 class Group128Asym(ClipStrategy):
@@ -30,7 +30,7 @@ class Group128Asym(ClipStrategy):
         self.group_size = int(group_size)
 
     def select(self, request: ThresholdRequest) -> float:
-        """Return the mean group half-range ``E_g[(max(x_g) - min(x_g)) / 2]``."""
+        """Return the mean half-range after including zero in each group."""
         return ops_for(request.values).group_half_range_mean(request.values, self.group_size)
 
     def quantize_with_scales_and_zps(

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from src.ops import ops_for
 from src.quantize import QuantResult, quantize_groupwise
-from src.strategies import ClipStrategy, ThresholdRequest
+from src.strategy import ClipStrategy, ThresholdRequest
 
 
 class Group128Quant(ClipStrategy):

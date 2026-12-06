@@ -177,6 +177,7 @@ def quantize_groupwise_asym(
     bits: int,
     group_size: int = 128,
     *,
+    percentile: float = 1.0,
     ops: ArrayOps | None = None,
 ) -> tuple[QuantResult, Any, Any]:
     """Quantize a tensor asymmetrically with ``(scale, zero_point)`` per contiguous group."""
@@ -187,6 +188,7 @@ def quantize_groupwise_asym(
         values,
         bits,
         group_size,
+        percentile=percentile,
     )
     breakdown = ErrorBreakdown(*sums)
     return QuantResult(bits, mean_thresh, mean_scale, codes, restored, breakdown), scales, zp_u8

@@ -85,7 +85,7 @@ class ArrayOps(Protocol):
         ...
 
     def group_half_range_mean(self, values: Any, group_size: int) -> float:
-        """Return the mean group half-range ``E_g[(max(x_g) - min(x_g)) / 2]``."""
+        """Return the mean group half-range ``E_g[(max(0, max(x_g)) - min(0, min(x_g))) / 2]``."""
         ...
 
     def quantize_groupwise_sym(
@@ -105,6 +105,8 @@ class ArrayOps(Protocol):
         values: Any,
         bits: int,
         group_size: int,
+        *,
+        percentile: float = 1.0,
     ) -> tuple[Any, Any, Any, Any, float, float, tuple[int, float, float, float, float, int]]:
         """Quantize contiguous groups asymmetrically and return raw arrays + error sums."""
         ...
@@ -250,7 +252,7 @@ class NumpyOps:
         return float(np.max(np.abs(groups), axis=1).mean())
 
     def group_half_range_mean(self, values: Any, group_size: int) -> float:
-        """Return the mean group half-range ``E_g[(max(x_g) - min(x_g)) / 2]``."""
+        """Return the mean group half-range ``E_g[(max(0, max(x_g)) - min(0, min(x_g))) / 2]``."""
         flat = np.asarray(values, dtype=np.float64).ravel()
         count = flat.size
         if not count:
@@ -262,7 +264,7 @@ class NumpyOps:
         if rem:
             x_min[-1] = np.min(groups[-1, :rem])
             x_max[-1] = np.max(groups[-1, :rem])
-        return float(np.mean(0.5 * (x_max - x_min)))
+        return float(np.mean(0.5 * (np.maximum(x_max, 0) - np.minimum(x_min, 0))))
 
     def quantize_groupwise_sym(
         self,
@@ -315,10 +317,14 @@ class NumpyOps:
         values: Any,
         bits: int,
         group_size: int,
+        *,
+        percentile: float = 1.0,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, float, float, tuple[int, float, float, float, float, int]]:
         """Quantize contiguous groups asymmetrically on ``[0, 2^b - 1]`` with integer zero-point."""
         if bits not in (4, 8):
             raise ValueError(f"Unsupported bit-width {bits}; expected 4 or 8.")
+        if not 0.0 <= percentile <= 1.0:
+            raise ValueError("Percentile must be in [0, 1]")
         u_max = float((1 << bits) - 1)
         original = np.asarray(values, dtype=np.float64)
         flat = original.ravel()
@@ -328,14 +334,20 @@ class NumpyOps:
             return codes, original, flat, codes, 0.0, 1.0, (0, 0.0, 0.0, 0.0, 0.0, 0)
 
         groups = np.pad(flat, (0, -count % group_size)).reshape(-1, group_size)
-        x_min = np.min(groups, axis=1)
-        x_max = np.max(groups, axis=1)
+        x_min, x_max = groups.min(axis=1), groups.max(axis=1)
         remainder = count % group_size
         if remainder:
             tail = groups[-1, :remainder]
-            x_min[-1] = np.min(tail)
-            x_max[-1] = np.max(tail)
+            x_min[-1], x_max[-1] = tail.min(), tail.max()
+        if percentile < 1.0:
+            tail_mass = (1.0 - percentile) / 2.0
+            probabilities = [tail_mass, 1.0 - tail_mass]
+            x_min, x_max = np.quantile(groups, probabilities, axis=1)
+            if remainder:
+                x_min[-1], x_max[-1] = np.quantile(tail, probabilities)
 
+        x_min = np.minimum(x_min, 0.0)
+        x_max = np.maximum(x_max, 0.0)
         span = x_max - x_min
         scales = np.where(span > 0.0, span / u_max, 1.0)
         zero_points = np.clip(np.rint(-x_min / scales), 0.0, u_max)
@@ -520,7 +532,7 @@ class TorchOps:
         return float(groups.abs().amax(dim=1).mean().item())
 
     def group_half_range_mean(self, values: Any, group_size: int) -> float:
-        """Return the mean group half-range ``E_g[(max(x_g) - min(x_g)) / 2]``."""
+        """Return the mean group half-range ``E_g[(max(0, max(x_g)) - min(0, min(x_g))) / 2]``."""
         import torch
         from torch.nn.functional import pad
 
@@ -535,7 +547,7 @@ class TorchOps:
         if rem:
             x_min[-1] = groups[-1, :rem].amin()
             x_max[-1] = groups[-1, :rem].amax()
-        return float((0.5 * (x_max - x_min)).mean().item())
+        return float((0.5 * (x_max.clamp_min(0) - x_min.clamp_max(0))).mean().item())
 
     def quantize_groupwise_sym(
         self,
@@ -598,6 +610,8 @@ class TorchOps:
         values: Any,
         bits: int,
         group_size: int,
+        *,
+        percentile: float = 1.0,
     ) -> tuple[Any, Any, Any, Any, float, float, tuple[int, float, float, float, float, int]]:
         """Quantize contiguous groups asymmetrically on ``[0, 2^b - 1]`` with integer zero-point."""
         import torch
@@ -605,6 +619,8 @@ class TorchOps:
 
         if bits not in (4, 8):
             raise ValueError(f"Unsupported bit-width {bits}; expected 4 or 8.")
+        if not 0.0 <= percentile <= 1.0:
+            raise ValueError("Percentile must be in [0, 1]")
         u_max = float((1 << bits) - 1)
         original = values.detach().to(dtype=torch.float64)
         flat = original.reshape(-1)
@@ -614,14 +630,20 @@ class TorchOps:
             return codes, original, flat, codes, 0.0, 1.0, (0, 0.0, 0.0, 0.0, 0.0, 0)
 
         groups = pad(flat, (0, -count % group_size)).reshape(-1, group_size)
-        x_min = groups.amin(dim=1)
-        x_max = groups.amax(dim=1)
+        x_min, x_max = groups.amin(dim=1), groups.amax(dim=1)
         remainder = count % group_size
         if remainder:
             tail = groups[-1, :remainder]
-            x_min[-1] = tail.amin()
-            x_max[-1] = tail.amax()
+            x_min[-1], x_max[-1] = tail.amin(), tail.amax()
+        if percentile < 1.0:
+            tail_mass = (1.0 - percentile) / 2.0
+            probabilities = groups.new_tensor([tail_mass, 1.0 - tail_mass])
+            x_min, x_max = torch.quantile(groups, probabilities, dim=1).unbind()
+            if remainder:
+                x_min[-1], x_max[-1] = torch.quantile(tail, probabilities).unbind()
 
+        x_min = x_min.clamp_max(0.0)
+        x_max = x_max.clamp_min(0.0)
         span = x_max - x_min
         scales = torch.where(span > 0.0, span / u_max, 1.0)
         zero_points = torch.clamp(torch.round(-x_min / scales), 0.0, u_max)
