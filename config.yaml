@@ -160,10 +160,3 @@ a3:
   decision_bits: 4
   outlier_fractions: [0.001, 0.01, 0.05]
   outlier_severities: [4, 8, 16, 32, 64]
-
-output_clip:
-  bits: 4
-  calibration_file: wikitext-2-raw-v1/train-00000-of-00001.parquet
-  calibration_articles: 8
-  context: 128
-  tokens_per_article: 16
