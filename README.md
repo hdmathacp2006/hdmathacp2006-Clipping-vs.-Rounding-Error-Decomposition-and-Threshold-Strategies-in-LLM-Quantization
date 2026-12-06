@@ -1,5 +1,7 @@
 # A3 · Cắt biên hay làm tròn?
 
+[Tài liệu bàn giao dự án và checklist theo rubric](PROJECT_HANDOFF.md).
+
 Nhóm 01 đo sai số lượng tử hóa trọng số của [Qwen3-1.7B-Base](https://huggingface.co/Qwen/Qwen3-1.7B-Base/tree/ea980cb0a6c2ae4b936e82123acc929f1cec04c1). Hình chính của thí nghiệm TV3 là [đường cong MSE theo ngưỡng INT4](results/tv3/threshold_curve.png). Cực tiểu trên lưới phân vị nằm tại P99,5 của 8.192 trọng số lấy từ lớp 0, k_proj.
 
 ## Chạy lại từ đầu bằng Windows PowerShell
