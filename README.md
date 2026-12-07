@@ -64,19 +64,25 @@ if ($LASTEXITCODE -ne 0) { throw 'Ablation full run failed' }
 
 ### Native inference benchmark
 
-The pilot checks that packed INT4/INT8 linear layers match a dense control at the same activation dtype before recording timing. The fused path decodes packed weights inside the matrix multiplication tile and uses floating-point tensor-core arithmetic.
+The pilot checks packed INT4/INT8 projections on activations from the longest selected window, then checks whole-model logits across all selected windows. The packed and dense paths use the same activation dtype and FP32 matmul accumulation. Each configuration that exceeds either RMS tolerance is saved with its rejection status and without latency measurements. The fused path decodes packed weights inside the matrix multiplication tile and uses floating-point tensor-core arithmetic.
 
 ~~~powershell
 $Python = '.\.venv\Scripts\python.exe'
 $NativeId = 'a3-native-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
-& $Python -m modal run 'scripts/run_modal.py::native' --run-id $NativeId --stage pilot
+& $Python -m modal run 'scripts/run_modal.py::native' "--run-id=$NativeId" '--stage=pilot'
 if ($LASTEXITCODE -ne 0) { throw 'Native benchmark pilot failed' }
+$NativePilot = Get-Content "data/saved_runs/native/$NativeId/pilot/native.json" -Raw | ConvertFrom-Json
+$NativePilot.modes | Format-Table mode, status, max_linear_module, max_linear_relative_rms, logits_relative_rms
 ~~~
 
-Run the full timing workload with the same ID after the pilot passes.
+Run the full timing workload with the same ID once the pilot has at least one validated packed configuration.
 
 ~~~powershell
-& $Python -m modal run 'scripts/run_modal.py::native' --run-id $NativeId --stage full
+if ([string]::IsNullOrWhiteSpace($NativeId)) { throw 'Set NativeId to the completed native pilot run ID' }
+if (-not (Test-Path "data/saved_runs/native/$NativeId/pilot/manifest.json")) { throw 'Run the native pilot first' }
+$NativePilot = Get-Content "data/saved_runs/native/$NativeId/pilot/native.json" -Raw | ConvertFrom-Json
+if (-not ($NativePilot.modes | Where-Object { $_.status -eq 'passed' })) { throw 'No packed mode passed the native pilot' }
+& $Python -m modal run 'scripts/run_modal.py::native' "--run-id=$NativeId" '--stage=full'
 if ($LASTEXITCODE -ne 0) { throw 'Native benchmark full run failed' }
 ~~~
 
@@ -84,7 +90,7 @@ Both entrypoints check the pilot manifest and configuration before accepting a f
 
 ## Known limitations
 
-The [saved standard matrix](results/matrix/a3-final-20261206-232708/full/format_comparison.csv) compares formats restored to FP32 before forward. Its timings describe that pipeline. The new GPU studies require separate pilot and full snapshots. The block sweeps measure sampled weights. Their bootstrap intervals describe the tested percentile grid and the selected layers, with one model checkpoint and one evaluation corpus.
+The [saved standard matrix](results/matrix/a3-final-20261206-232708/full/format_comparison.csv) compares formats restored to FP32 before forward. The [native full run](results/native/a3-native-20261208-001437/full/inference.csv) compares each packed configuration with its dense BF16 control on one A100-SXM4-80GB. Seven of eight packed configurations passed, and all seven were slower than their respective controls. MinMax INT4 exceeded the logits tolerance and has no timing. The pilot ran on an A100 PCIe, so the report compares modes within the full run. The block sweeps measure sampled weights. Their bootstrap intervals describe the tested percentile grid and selected layers for one checkpoint and one evaluation corpus.
 
 ## Report and package
 

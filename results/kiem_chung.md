@@ -30,3 +30,15 @@ Pilot `a3-final-20261206-232708` lưu đủ 11 cấu hình, mỗi cấu hình c�
 - Đo thông lượng logic và đỉnh cấp phát CPU riêng cho khôi phục INT4, INT8, FP16 và BF16. [Số đo](a3/restore_benchmark.csv) · [Thông tin máy](a3/restore_host.csv)
 - Packager chặn snapshot hỏng hoặc thiếu manifest, kiểm lại byte bên trong ZIP và giữ bản trước nếu phép kiểm thất bại. [Ba kiểm thử đóng gói](../tests/test_packaging.py)
 - Hai entrypoint Modal mới đã kiểm cú pháp; ablation chạy qua mô hình nhỏ trên PyTorch CPU và kiểm khôi phục FP32. Chờ pilot/full CUDA cho số liệu ablation và benchmark native. [Giao thức](../report/protocol_gpu.md)
+
+## Ablation full · 08/12/2026
+
+Đã kiểm SHA-256 của snapshot `a3-ablation-20261207-233912`. Cả sáu cấu hình dùng cùng 62 tài liệu, 298.876 token, hash cửa sổ và A100-SXM4-80GB. Chạy lại FP32 khớp NLL/token của đối chứng ở từng tài liệu. [Sai số từng nhánh](ablation/a3-ablation-20261207-233912/full/model_error.csv) · [CI](ablation/a3-ablation-20261207-233912/full/paired_ci.csv)
+
+## Kiểm tra native pilot · 08/12/2026
+
+Lượt pilot đầu ghi nhận RMS logits tương đối của MinMax INT4 là 1,00363, vượt ngưỡng 0,08. Sau lượt này, phép đo so từng projection trên cùng activation thật, yêu cầu matmul dùng tích lũy FP32 và lưu cấu hình rớt kiểm tra với ô thời gian trống. Hai ca tiêm sai số trên CPU xác nhận cơ chế chặn ở cả cấp projection và cấp logits. [Log Modal](https://modal.com/apps/inurashi2k6/main/ap-brki7uiuXX9WqlTKhvrbe8) · [Kiểm thử](../tests/test_aligned_studies.py)
+
+## Native full · 08/12/2026
+
+SHA-256 của snapshot `a3-native-20261208-001437` đã được kiểm ở cả hai giai đoạn. Các hash mã nguồn, giao thức, launcher và cấu hình khớp giữa pilot và full. Pilot dùng A100 PCIe với bốn cửa sổ. Full dùng A100 SXM4 với tám cửa sổ, cùng batch, dtype và GPU giữa từng cặp packed–dense. MinMax INT4 vượt ngưỡng logits ở cả hai giai đoạn. Bảy cấu hình còn lại đạt, mỗi cấu hình được đo ba lượt ở full. [Pilot](native/a3-native-20261208-001437/pilot/inference.csv) · [Full](native/a3-native-20261208-001437/full/inference.csv) · [Log Modal full](https://modal.com/apps/inurashi2k6/main/ap-TSAzcBjZRd14D1ZLmvLqvh)

@@ -16,7 +16,7 @@
 
 - [Hình chính](results/a3/block_threshold_curves.png) dùng các khối liền kề. Chọn ngưỡng trên 6 lớp, đánh giá trên 22 lớp khác. [Ngưỡng chọn](results/a3/block_calibration.csv) và [CI vị trí cực tiểu](results/a3/block_threshold_ci.csv) tách rõ hai vai trò.
 - [Ma trận đã lưu](results/matrix/a3-final-20261206-232708/full/format_comparison.csv) lượng tử trọng số, khôi phục FP32 rồi forward. Cặp λ và fixture stride từng dùng được ghi ở [phụ lục lịch sử](report/lambda.md).
-- Hai lượt GPU bổ sung cần chạy pilot rồi full bằng cùng run ID; lệnh replay tự xuất bảng nếu snapshot đã xuất hiện và khớp manifest. Ablation đo hiệu ứng NLL kiểm soát. Native đo đường packed với dense control cùng dtype activation, báo riêng so với thời gian khôi phục.
+- [Ablation full](results/ablation/a3-ablation-20261207-233912/full/model_error.csv) và [CI ghép cặp](results/ablation/a3-ablation-20261207-233912/full/paired_ci.csv) đã xác minh. [Native full](results/native/a3-native-20261208-001437/full/inference.csv) ghi 7 cấu hình packed đạt, đều chậm hơn dense BF16 ghép cặp. MinMax INT4 bị loại ở cổng logits và để trống timing. [Lệnh chạy](README.md)
 - [Phân công](report/phan_cong.md), [câu bảo vệ](report/bao_ve.md) và [kiểm chứng](results/kiem_chung.md) nêu người chịu trách nhiệm, số liệu nguồn và các điều kiện để đóng gói.
 
 ## Mốc duyệt bản nộp

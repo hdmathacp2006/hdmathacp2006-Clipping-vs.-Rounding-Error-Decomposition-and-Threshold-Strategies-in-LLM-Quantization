@@ -62,15 +62,21 @@ FP16 có giá trị hữu hạn lớn nhất 65504. BF16 có cùng số bit mũ 
 
 <div class="page-break"></div>
 
-### 3.3 Toàn mô hình và phép tách clipping–rounding
+### 3.3 So sánh trên toàn mô hình
 
 <!-- table:model -->
 
 Ma trận đã lưu gồm 11 cấu hình cùng A100 PCIe, 62 tài liệu và 298.876 token. Group128Asym có PPL thấp nhất trong bốn chiến lược ở INT4 và INT8. Với INT8, ACIQ có MSE khoảng một phần tư MinMax nhưng PPL 12,639 so với 12,352. ACIQ cắt khoảng 0,00282% trọng số đã lượng tử. Đảo hạng này cho thấy cần đo tác động lên mô hình ngoài MSE trọng số. [Ma trận](../results/matrix/a3-final-20261206-232708/full/format_comparison.csv) · [Tỷ lệ cắt](../data/saved_runs/matrix/a3-final-20261206-232708/full/matrix.json)
 
+<div class="page-break"></div>
+
+### 3.4 Đo riêng tác động của clipping và rounding
+
 Để đo tác động, dùng cùng biên c, bước s và evaluator cho bốn arm FP32, chỉ cắt, chỉ làm tròn và cắt rồi làm tròn. Nhánh chỉ làm tròn giữ mã ngoài ±Q. Nếu L_ab là NLL/token với a chỉ việc cắt và b chỉ việc làm tròn, hạng tương tác là L₁₁ − L₁₀ − L₀₁ + L₀₀. So thêm Group128 P99 với P100 trên nhóm thật. [Giao thức](protocol_gpu.md) · [Cài đặt](../src/interventions.py)
 
 <!-- table:intervention -->
+
+Trên cùng 62 tài liệu, ACIQ INT8 chỉ cắt làm NLL/token tăng 0,07027, chỉ làm tròn tăng 0,01100. Hiệu ứng clipping lớn gấp 6,39 lần dù MSE trọng số của riêng clipping thấp hơn. Hạng tương tác là +0,00631, CI 95% [0,00526; 0,00736]. Kết luận áp dụng cho lưới và mô hình trong lượt đo này. Với Group128 INT4, P99 giảm MSE trọng số toàn mô hình 9,02% so với P100, nhưng PPL tăng từ 14,497 lên 119,787. [Sai số từng nhánh](../results/ablation/a3-ablation-20261207-233912/full/model_error.csv) · [CI ghép cặp](../results/ablation/a3-ablation-20261207-233912/full/paired_ci.csv)
 
 <div class="page-break"></div>
 
@@ -90,11 +96,15 @@ Hồi quy ghi riêng peak RSS toàn tiến trình và cấp phát truy vết. RS
 
 Đo CPU riêng cho unpack INT4 rồi nhân scale, INT8 nhân scale, FP16→FP32 và BF16→FP32. Mỗi định dạng dùng cùng dải N. Tệp toàn mô hình gồm cả tensor không lượng tử, dữ liệu và metadata. Payload INT4 theo nhóm có chi phí 4 + 32/G bit mỗi trọng số, Asym thêm 8/G; các số byte payload mẫu và kích cỡ tệp mô hình được ghi ở nguồn riêng. [Benchmark khôi phục](../results/a3/restore_benchmark.csv) · [Máy đo và cache](../results/a3/restore_host.csv) · [Quét G trên khối liền kề](../results/a3/block_group_tradeoff.csv)
 
+<div class="page-break"></div>
+
 ### 4.2 Suy luận
 
 Ma trận đã lưu đo forward sau khôi phục FP32, cùng 8 cửa sổ, batch 1, không dùng KV cache. Thời gian khôi phục 1,03–1,60 giây gồm đọc và đưa trọng số vào mô hình. Phép đo native kiểm các mã q, scale s và zero-point z so với dense control cùng dtype activation; kernel giải mã theo tile, với phép nhân BF16 hoặc FP16 và tích lũy FP32. [Số liệu ma trận](../results/matrix/a3-final-20261206-232708/full/format_comparison.csv) · [Đường benchmark native](../src/native_evaluation.py)
 
 <!-- table:native -->
+
+Trên A100-SXM4-80GB, 7/8 cấu hình packed đạt RMS logits ≤ 0,08. MinMax INT4 có RMS projection 0,000126 trên cửa sổ kiểm tra và RMS logits 1,109 trên tám cửa sổ nên bị loại khỏi phép đo thời gian. Kết quả cấp mô hình chưa xác định được lớp gây sai lệch. Cả bảy cấu hình đạt đều chậm hơn dense BF16 dùng cùng trọng số đã giải mã. MinMax INT8 mất 44,9 ms/cửa sổ so với 37,3 ms, còn Group128 đối xứng INT4 mất 517 ms so với 37,3 ms. [Đo native và dense](../results/native/a3-native-20261208-001437/full/inference.csv)
 
 <div class="page-break"></div>
 
@@ -156,6 +166,6 @@ Lấy lại ID tài liệu theo cặp, giữ nguyên token trong mỗi tài li�
 | TV3 · Dịch tâm dương ưu tiên Asym | Đúng trên lưới dịch đã thử | Zero-point và scale phù hợp vùng lệch; ở dịch 0, lưới đối xứng đã khớp sẵn. [Dịch tâm](../results/a3/midpoint_shift.csv) |
 | TV4 · Ở 8σ và pG=4, trên 95% nhóm thấy ngoại lai và MSE cách MinMax dưới 5% | Đúng | Đo khoảng 98,2% nhóm và chênh MSE khoảng 2,2%. [Mật độ](../results/a3/outlier_reversal_summary.csv) |
 
-Một phần số liệu cũ đã được xem trước khi thiết kế bổ sung, như ghi trong [tệp dự đoán gốc](du_doan.md). Thí nghiệm GPU mới ghi giao thức riêng trước khi chạy. Thứ hạng MSE và PPL đã đảo giữa MinMax và ACIQ INT8. Kiểm riêng clipping, rounding và tương tác để đánh giá cơ chế này trên mô hình. [Giao thức GPU](protocol_gpu.md) · [Ma trận](../results/matrix/a3-final-20261206-232708/full/format_comparison.csv)
+Một phần số liệu cũ đã được xem trước khi thiết kế bổ sung, như ghi trong [tệp dự đoán gốc](du_doan.md). Thí nghiệm GPU mới ghi giao thức riêng trước khi chạy. Thứ hạng MSE và PPL đã đảo giữa MinMax và ACIQ INT8. Ablation xác nhận clipping và rounding gây mức tăng NLL khác nhau ở lưới ACIQ INT8. Với Group128, ngưỡng tối ưu theo MSE trọng số cần được kiểm riêng bằng NLL. [Giao thức GPU](protocol_gpu.md) · [Ma trận](../results/matrix/a3-final-20261206-232708/full/format_comparison.csv)
 
 **Ngân sách một phần mười.** Ma trận đã lưu cho trần khoảng 156,7 giây GPU-function trên cùng loại GPU. Giữ FP32 và cùng tập con cho các nhánh. Dùng pilot cùng SKU để đo phần cố định trước khi giảm cửa sổ. [Ngân sách CSV](../results/a3/gpu_budget.csv)
