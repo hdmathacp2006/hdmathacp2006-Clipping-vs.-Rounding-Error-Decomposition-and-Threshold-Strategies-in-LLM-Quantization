@@ -1,4 +1,4 @@
-"""Tests for clip-weighted histogram threshold selection."""
+"""Numerical properties of production strategies and the historical histogram."""
 from __future__ import annotations
 
 import numpy as np

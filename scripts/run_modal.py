@@ -31,8 +31,7 @@ assets = modal.Volume.from_name(SETTINGS["assets_volume"], create_if_missing=Tru
 runs = modal.Volume.from_name(SETTINGS["runs_volume"], create_if_missing=True)
 image = (
     modal.Image.debian_slim(python_version="3.12")
-    .pip_install_from_requirements(str(ROOT / "requirements.txt"))
-    .pip_install_from_requirements(str(ROOT / "requirements-gpu.txt"))
+    .pip_install_from_requirements(str(ROOT / "requirements-gpu.lock.txt"))
     .env({"PYTHONPATH": REMOTE_ROOT.as_posix()})
     .add_local_dir(str(ROOT / "src"), (REMOTE_ROOT / "src").as_posix(), ignore=["**/__pycache__/**"])
     .add_local_file(str(ROOT / "config.yaml"), (REMOTE_ROOT / "config.yaml").as_posix())
@@ -346,3 +345,116 @@ def group_asym(run_id: str, stage: str = "pilot", bits: str = "4"):
         {"files": {name: sha256_file(directory / name) for name in names}},
     )
     print(directory)
+
+
+def study_source_hash(root: Path) -> str:
+    import hashlib
+    from src.io import sha256_file
+
+    source = hashlib.sha256()
+    for path in sorted((root / "src").rglob("*.py")):
+        source.update(path.relative_to(root).as_posix().encode() + bytes.fromhex(sha256_file(path)))
+    return source.hexdigest()
+
+
+@app.function(**resources, gpu=SETTINGS["gpu"], max_containers=1)
+def controlled_study_gpu(kind: str, args: dict) -> dict:
+    """Execute one preregistered study on a single Modal GPU."""
+    import importlib.metadata
+    from time import perf_counter
+    import torch
+
+    from src.interventions import run_arms
+    from src.io import sha256_file
+    from src.native_evaluation import run_native
+
+    started = perf_counter()
+    assets.reload()
+    root = Path(ASSETS_MOUNT)
+    config = Config.load(ROOT / "config.yaml")
+    info = read_json(root / "manifest.json")
+    if any(info[f"{name}_{field}"] != config[name][field]
+           for name in ("model", "dataset") for field in ("repo", "revision")):
+        raise ValueError("Prepared checkpoint/dataset differs from config")
+    if sha256_file(root / info["dataset_parquet"]) != info["dataset_sha256"]:
+        raise ValueError("Prepared WikiText parquet differs from its checksum")
+    if study_source_hash(config.root) != args["source_sha256"]:
+        raise ValueError("Mounted source differs from the local study source")
+
+    if kind == "ablation":
+        measured = run_arms(config, root, args)
+    elif kind == "native":
+        measured = run_native(config, root, args["pilot"])
+    else:
+        raise ValueError(f"Unsupported study: {kind}")
+    return dict(measured, **args, gpu=torch.cuda.get_device_name(), cuda=torch.version.cuda,
+                packages={name: importlib.metadata.version(name) for name in
+                          ("numpy", "torch", "transformers", "accelerate", "safetensors",
+                           "huggingface-hub", "pyarrow", "triton")},
+                assets=info, config_fingerprint=config.fingerprint,
+                gpu_function_seconds=perf_counter() - started)
+
+
+def launch_controlled_study(kind: str, run_id: str, stage: str) -> None:
+    import subprocess
+
+    from src.interventions import analyze_arms
+    from src.io import read_csv_rows, sha256_file, write_json
+
+    if stage not in {"pilot", "full"}:
+        raise ValueError("Use --stage pilot or --stage full")
+    folder = run_directory(CONFIG.path("snapshots") / kind, run_id) / stage
+    path = folder / f"{kind}.json"
+    if path.exists():
+        raise FileExistsError(path)
+    if stage == "full":
+        pilot_folder = folder.parent / "pilot"
+        manifest = read_json(pilot_folder / "manifest.json")["files"]
+        verify_inventory(pilot_folder, manifest)
+        if set(manifest) != {path.name}:
+            raise ValueError("Incorrect pilot manifest")
+        pilot_result = read_json(pilot_folder / path.name)
+    else:
+        pilot_result = None
+
+    protocol = ROOT / "report" / "protocol_gpu.md"
+    sha = sha256_file(protocol)
+    checked = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True)
+    commit = checked.stdout.strip() if checked.returncode == 0 else None
+    args = dict(run_id=run_id, pilot=stage == "pilot", protocol_sha256=sha, checkout_commit=commit,
+                source_sha256=study_source_hash(ROOT), launcher_sha256=sha256_file(Path(__file__)))
+    if kind == "ablation":
+        source = CONFIG.path("results") / "a3" / "block_calibration.csv"
+        selected = [r for r in read_csv_rows(source)
+                    if (r["case"], r["bits"], r["granularity"]) ==
+                    ("clean", str(CONFIG["intervention"]["group_bits"]), "group")]
+        if len(selected) != 1:
+            raise ValueError("The CPU replay must produce one calibration percentile")
+        args["percentile"] = float(selected[0]["percentile"])
+        args["calibration_sha256"] = sha256_file(source)
+
+    if pilot_result is not None:
+        for key in ("protocol_sha256", "config_fingerprint", "source_sha256",
+                    "launcher_sha256", "percentile", "calibration_sha256"):
+            expected = CONFIG.fingerprint if key == "config_fingerprint" else args.get(key)
+            if pilot_result.get(key) != expected:
+                raise ValueError(f"Pilot and full differ at {key}; use a fresh run ID and pilot")
+
+    payload = controlled_study_gpu.remote(kind, args)
+    if kind == "ablation":
+        analyze_arms(payload, CONFIG["analysis"])
+    write_json(path, payload)
+    write_json(folder / "manifest.json", {"files": {path.name: sha256_file(path)}})
+    print(folder)
+
+
+@app.local_entrypoint()
+def ablation(run_id: str, stage: str = "pilot") -> None:
+    """Run clipping/rounding controls and calibrated Group128 on WikiText-2."""
+    launch_controlled_study("ablation", run_id, stage)
+
+
+@app.local_entrypoint()
+def native(run_id: str, stage: str = "pilot") -> None:
+    """Gate a fused low-bit kernel against the equivalent dense weights and measure latency."""
+    launch_controlled_study("native", run_id, stage)

@@ -123,11 +123,14 @@ def plot_reversal(folder, summaries):
     from matplotlib import pyplot as plt
 
     severities = sorted({row["severity"] for row in summaries})
-    figure, axes = plt.subplots(1, len(severities), sharey=True, figsize=(5 * len(severities), 4), squeeze=False)
+    figure, axes = plt.subplots(1, len(severities), sharey=False, figsize=(5 * len(severities), 4), squeeze=False)
     for axis, severity in zip(axes[0], severities):
         for size in sorted({row["group_size"] for row in summaries}):
             rows = [r for r in summaries if (r["severity"], r["group_size"], r["method"]) == (severity, size, "group128_quant")]
-            axis.plot([r["p_times_group"] for r in rows], [r["delta_vs_aciq"] for r in rows], "o-", label=f"G={size}")
+            center = np.array([r["delta_vs_aciq"] for r in rows])
+            bounds = np.array([[r["ci_low"], r["ci_high"]] for r in rows]).T
+            axis.errorbar([r["p_times_group"] for r in rows], center,
+                          yerr=np.maximum(0, np.abs(bounds - center)), fmt="o-", capsize=2, label=f"G={size}")
         axis.axhline(0, color="black", linewidth=0.7)
         axis.set(title=f"Outlier amplitude {severity}σ", xlabel="pG", ylabel="MSE(Group) − MSE(ACIQ)")
         axis.legend()

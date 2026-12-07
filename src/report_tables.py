@@ -50,6 +50,58 @@ def study_tables(results: Path) -> dict[str, str]:
     }
 
 
+def aligned_tables(results: Path) -> dict[str, str]:
+    calibration = read_csv_rows(results / "a3/block_calibration.csv")
+    intervals = read_csv_rows(results / "a3/block_threshold_ci.csv")
+    restore = read_csv_rows(results / "a3/restore_slopes.csv")
+    return {
+        "aligned": table("Ngưỡng chọn trên sáu lớp, đánh giá trên 22 lớp", "a3/block_calibration.csv",
+                         ("Bit", "Lưới", "Phân vị chọn", "MSE chuẩn hóa", "Giảm so với P100"),
+                         ((r["bits"], r["granularity"], f'P{float(r["percentile"])*100:g}',
+                           f'{float(r["heldout_normalized_mse"]):.5g}', f'{float(r["improvement_vs_p100"]):.2%}')
+                          for r in calibration if r["case"] == "clean")),
+        "aligned_ci": table("Cực tiểu trên lớp giữ lại và CI theo cụm lớp", "a3/block_threshold_ci.csv",
+                            ("Bit", "Lưới", "Cực tiểu", "CI phân vị 95%", "Chạm P100"),
+                            ((r["bits"], r["granularity"], f'P{float(r["heldout_best"])*100:g}',
+                              f'[P{float(r["ci_low"])*100:g}; P{float(r["ci_high"])*100:g}]',
+                              f'{float(r["p100_frequency"]):.0%}')
+                             for r in intervals if r["case"] == "clean")),
+        "restore_slopes": table("Hồi quy log–log của khôi phục CPU", "a3/restore_slopes.csv",
+                                ("Định dạng", "Đại lượng", "Lý thuyết", "Độ dốc", "R²"),
+                                ((r["mode"].upper(), r["metric"], r["theory"],
+                                  f'{float(r["slope"]):.3f}', f'{float(r["r_squared"]):.3f}') for r in restore)),
+    }
+
+
+def optional_gpu_tables(results: Path) -> dict[str, str]:
+    ablations = sorted(results.glob("ablation/*/full/paired_ci.csv"))
+    native = sorted(results.glob("native/*/full/inference.csv"))
+    sections = {
+        "intervention": "Ablation cấp mô hình đang chờ lượt Modal full. Các nhánh và chỉ số đã ghi trong [giao thức GPU](../report/protocol_gpu.md).",
+        "native": "Thời gian suy luận trực tiếp theo định dạng đang chờ lượt Modal full có kiểm tra tương đương.",
+    }
+    if ablations:
+        path = ablations[-1]
+        sections["intervention"] = table(
+            "Hiệu ứng ghép cặp của ablation", path.relative_to(results).as_posix(),
+            ("Hiệu ứng", "Δ NLL/token", "CI 95%", "Δ NLL/đơn vị MSE"),
+            ((r["effect"], f'{float(r["delta_nll_per_token"]):+.5g}',
+              f'[{float(r["ci_low"]):+.5g}; {float(r["ci_high"]):+.5g}]',
+              f'{float(r["nll_per_weight_mse"]):.5g}' if r["nll_per_weight_mse"] else "—")
+             for r in read_csv_rows(path)),
+        )
+    if native:
+        path = native[-1]
+        sections["native"] = table(
+            "Thời gian forward native", path.relative_to(results).as_posix(),
+            ("Định dạng", "Activation", "Giây/cửa sổ", "RMS logits"),
+            ((r["mode"], r["activation_dtype"], f'{float(r["seconds_per_window"]):.5g}',
+              f'{float(r["logits_relative_rms"]):.5g}' if r["logits_relative_rms"] else "—")
+             for r in read_csv_rows(path)),
+        )
+    return sections
+
+
 def complexity_table(results: Path) -> str:
     source = "tv3/complexity_slopes.csv"
     groups: dict[tuple[str, str], list[dict]] = {}
@@ -88,9 +140,10 @@ def gpu_tables(results: Path) -> dict[str, str]:
                 intervals.extend(qualified)
                 break
     model = table("Chất lượng và chi phí lưu trữ cấp mô hình", path.relative_to(results).as_posix(),
-                  ("Cấu hình", "Run", "Token", "PPL", "MSE trọng số", "Byte trọng số", "Forward (s)"),
-                  ((r["method"], r["run_id"], r["tokens"], f'{float(r["ppl"]):.7g}',
-                    r["mse_total"] or "—", r["model_weight_bytes"], f'{float(r["inference_seconds"]):.5f}')
+                  ("Cấu hình", "PPL", "MSE cắt", "MSE tròn", "MSE tổng", "Byte", "Forward (s)"),
+                  ((r["method"], f'{float(r["ppl"]):.7g}',
+                    *(f'{float(r[key]):.4g}' if r[key] else "—" for key in ("mse_clip", "mse_round", "mse_total")),
+                    r["model_weight_bytes"], f'{float(r["inference_seconds"]):.5f}')
                    for r in integer_and_float))
     selected_pairs = {
         frozenset(pair) for pair in (
@@ -114,7 +167,7 @@ def gpu_tables(results: Path) -> dict[str, str]:
 
 
 def write_report_tables(results: Path) -> None:
-    blocks = study_tables(results) | {"complexity": complexity_table(results)} | gpu_tables(results)
+    blocks = (study_tables(results) | aligned_tables(results) |
+              {"complexity": complexity_table(results)} | gpu_tables(results) | optional_gpu_tables(results))
     body = "\n\n".join(f"<!-- {key} -->\n{content}" for key, content in blocks.items())
     atomic_write_text(results / "bang_bao_cao.md", "# Bảng số liệu dùng trong báo cáo\n\n" + body + "\n")
-

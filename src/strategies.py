@@ -55,7 +55,7 @@ def build_all_strategies(quant_cfg: dict[str, Any]) -> dict[str, ClipStrategy]:
 
 def __getattr__(name: str) -> Any:
     if name == "ClipWeightedHistogramMse":
-        from src.experiments import ClipWeightedHistogramMse
+        from src.legacy_histogram import ClipWeightedHistogramMse
 
         return ClipWeightedHistogramMse
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

@@ -138,6 +138,7 @@ paths:
   snapshots: data/saved_runs
   results: results
   fixture: data/tv3
+  block_fixture: data/blocks
 fixture_study:
   bits:
   - 4
@@ -172,3 +173,26 @@ a3:
   decision_bits: 4
   outlier_fractions: [0.001, 0.01, 0.05]
   outlier_severities: [4, 8, 16, 32, 64]
+
+block_study:
+  checkpoint_file: model.safetensors
+  seed: 513
+  layers: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]
+  width: 512
+  row_strata: 4
+  rows_per_stratum: 4
+  download_workers: 12
+  calibration_layers: [0, 4, 9, 13, 18, 22]
+
+restore_benchmark:
+  sizes: [4096, 16384, 65536, 262144, 1048576, 4194304]
+  repeats: 5
+  group_size: 128
+
+intervention:
+  bits: 8
+  group_bits: 4
+  scoring_atol: 0.000001
+  native_linear_rms_tolerance: 0.007
+  native_logits_rms_tolerance: 0.08
+  native_dtype: bfloat16
