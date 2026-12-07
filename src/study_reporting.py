@@ -39,19 +39,28 @@ def replay_gpu_studies(config) -> None:
                                         ("weights", "mse_clip", "mse_round", "mse_cross", "mse_total", "fp32_install_residual")}))
                 save_table(folder / "model_error.csv", rows)
             elif kind == "native":
-                rows = []
-                for mode in run["modes"]:
-                    timing = mode["timing"]
-                    seconds = median(timing["seconds"])
-                    control = mode.get("control_timing")
-                    rows.append(dict(mode=mode["mode"], activation_dtype=mode["activation_dtype"], compute=mode["compute"],
-                                     windows=timing["windows"], batch_size=timing["batch_size"], repeats=len(timing["seconds"]),
-                                     median_seconds=seconds, mad_seconds=median(abs(x - seconds) for x in timing["seconds"]),
-                                     seconds_per_window=seconds / timing["windows"],
-                                     dense_control_seconds=median(control["seconds"]) if control else "",
-                                     max_linear_relative_rms=mode.get("max_linear_relative_rms", ""),
-                                     logits_relative_rms=mode.get("logits_relative_rms", ""),
-                                     packed_projection_bytes=mode.get("packed_projection_bytes", "")))
-                save_table(folder / "inference.csv", rows)
+                save_table(folder / "inference.csv", [native_result_row(mode) for mode in run["modes"]])
     if budget:
         save_table(output / "a3" / "gpu_budget.csv", budget)
+
+
+def native_result_row(mode: dict) -> dict:
+    status = mode.get("status", "passed" if "control_timing" in mode else "baseline")
+    timing = mode.get("timing", {})
+    control = mode.get("control_timing", {})
+    if status in {"rejected_linear", "rejected_logits"} and (timing or control):
+        raise ValueError(f"Rejected native mode {mode['mode']} contains timings")
+    samples = timing.get("seconds", [])
+    windows = timing.get("windows", mode.get("windows", ""))
+    seconds = median(samples) if samples else None
+    return dict(
+        mode=mode["mode"], activation_dtype=mode["activation_dtype"], compute=mode["compute"], status=status,
+        windows=windows, batch_size=timing.get("batch_size", ""), repeats=len(samples),
+        median_seconds=seconds, mad_seconds=median(abs(x - seconds) for x in samples) if samples else None,
+        seconds_per_window=seconds / windows if samples else None,
+        dense_control_seconds=median(control["seconds"]) if control else None,
+        **{field: mode.get(field) for field in (
+            "max_linear_module", "max_linear_relative_rms", "linear_rms_limit",
+            "logits_relative_rms", "logits_rms_limit", "packed_projection_bytes",
+        )},
+    )

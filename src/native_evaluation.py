@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass
+from math import isfinite
+from typing import Any
+
 from src.evaluator import QwenModel
 from src.experiments import EvaluationStage
 from src.interventions import window_digest
@@ -10,8 +15,36 @@ from src.strategies import build_all_strategies
 
 
 def rms_relative(actual, expected) -> float:
-    return float(((actual.float() - expected.float()).square().sum() /
-                  expected.float().square().sum().clamp_min(1e-20)).sqrt().item())
+    reference = expected.float()
+    squared_error = (actual.float() - reference).square().sum()
+    relative_rms = (squared_error / reference.square().sum().clamp_min(1e-20)).sqrt().item()
+    return float(relative_rms) if isfinite(relative_rms) else float("inf")
+
+
+@contextmanager
+def fp32_matmul_reduction():
+    import torch
+
+    matmul = torch.backends.cuda.matmul
+    fp16_reduction = (matmul.allow_fp16_reduced_precision_reduction, matmul.allow_fp16_reduced_precision_reduction_split_k)
+    bf16_reduction = (matmul.allow_bf16_reduced_precision_reduction, matmul.allow_bf16_reduced_precision_reduction_split_k)
+    try:
+        matmul.allow_fp16_reduced_precision_reduction = (False, fp16_reduction[1])
+        matmul.allow_bf16_reduced_precision_reduction = (False, bf16_reduction[1])
+        yield
+    finally:
+        matmul.allow_fp16_reduced_precision_reduction = fp16_reduction
+        matmul.allow_bf16_reduced_precision_reduction = bf16_reduction
+
+
+@dataclass(frozen=True)
+class ProjectionPair:
+    name: str
+    parent: Any
+    child: str
+    original: Any
+    dense: Any
+    packed: Any
 
 
 def make_linear(weights, bias):
@@ -49,7 +82,7 @@ def targets(model, names):
         module, _, _ = name.rpartition(".")
         parent, _, child = module.rpartition(".")
         container = model.get_submodule(parent)
-        yield container, child, getattr(container, child)
+        yield module, container, child, getattr(container, child)
 
 
 def sampled_logits(model, windows):
@@ -63,42 +96,74 @@ def sampled_logits(model, windows):
     return torch.cat(output)
 
 
+def check_projections(model, window, variants):
+    errors = {}
+
+    def compare(pair):
+        def check(_module, inputs, output):
+            errors[pair.name] = rms_relative(pair.packed(inputs[0]), output)
+
+        return check
+
+    with ExitStack() as stack:
+        for pair in variants:
+            stack.enter_context(pair.dense.register_forward_hook(compare(pair)))
+        sampled_logits(model, (window,))
+    if len(errors) != len(variants):
+        missing = sorted({pair.name for pair in variants} - errors.keys())
+        raise ValueError(f"Native projection checks did not run for {missing}")
+    return max(errors.items(), key=lambda measurement: measurement[1])
+
+
 def evaluate_packed(model, slots, name, bits, strategy, windows, config) -> dict:
     import torch
 
-    dtype = getattr(torch, config["intervention"]["native_dtype"])
-    variants, max_rms, packed_bytes = [], 0.0, 0
+    settings = config["intervention"]
+    dtype = getattr(torch, settings["native_dtype"])
+    variants = []
+    packed_bytes = 0
     try:
-        for parent, child, orig in slots:
+        for module, parent, child, orig in slots:
             weights = pack_weights(orig.weight, strategy, bits)
             fused = make_linear(weights, orig.bias)
             dense = torch.nn.Linear(orig.in_features, orig.out_features,
                                    bias=orig.bias is not None, device="meta", dtype=dtype)
             dense.weight = torch.nn.Parameter(weights.decode().to(dtype), requires_grad=False)
             dense.bias = orig.bias
-            x = torch.linspace(-1, 1, 4 * orig.in_features, device=orig.weight.device).reshape(4, -1).to(dtype)
-            max_rms = max(max_rms, rms_relative(fused(x), dense(x)))
             packed_bytes += weights.byte_count
             setattr(parent, child, dense)
-            variants.append((parent, child, orig, fused))
-        limit = config["intervention"]["native_linear_rms_tolerance"]
-        if max_rms > limit:
-            raise ValueError(f"{name} linear relative RMS {max_rms:.6g} exceeds {limit}")
+            variants.append(ProjectionPair(module, parent, child, orig, dense, fused))
+        probe = max(windows, key=lambda window: len(window.token_ids))
+        worst_projection, linear_rms = check_projections(model, probe, variants)
+        linear_limit = settings["native_linear_rms_tolerance"]
+        logits_limit = settings["native_logits_rms_tolerance"]
+        result = dict(mode=name, activation_dtype=settings["native_dtype"], compute="fused_decode_float_mma",
+                      windows=len(windows), max_linear_module=worst_projection, linear_rms_limit=linear_limit,
+                      logits_rms_limit=logits_limit, packed_projection_bytes=packed_bytes)
+        if not isfinite(linear_rms) or linear_rms > linear_limit:
+            print(f"{name} rejected: {worst_projection} relative RMS {linear_rms:.6g} exceeds {linear_limit}")
+            return dict(result, status="rejected_linear", max_linear_relative_rms=linear_rms if isfinite(linear_rms) else None)
+        result["max_linear_relative_rms"] = linear_rms
+
         dense_logits = sampled_logits(model, windows)
-        dense_timing = model.inference_seconds(windows, config["evaluation"])
-        for parent, child, _, fused in variants:
-            setattr(parent, child, fused)
+        for pair in variants:
+            setattr(pair.parent, pair.child, pair.packed)
         logits_rms = rms_relative(sampled_logits(model, windows), dense_logits)
-        limit = config["intervention"]["native_logits_rms_tolerance"]
-        if logits_rms > limit:
-            raise ValueError(f"{name} logits relative RMS {logits_rms:.6g} exceeds {limit}")
+        if not isfinite(logits_rms) or logits_rms > logits_limit:
+            print(f"{name} rejected: logits relative RMS {logits_rms:.6g} exceeds {logits_limit}")
+            return dict(result, status="rejected_logits", logits_relative_rms=logits_rms if isfinite(logits_rms) else None)
+
+        for pair in variants:
+            setattr(pair.parent, pair.child, pair.dense)
+        dense_timing = model.inference_seconds(windows, config["evaluation"])
+        for pair in variants:
+            setattr(pair.parent, pair.child, pair.packed)
         timing = model.inference_seconds(windows, config["evaluation"])
-        return dict(mode=name, activation_dtype=config["intervention"]["native_dtype"],
-                    compute="fused_decode_float_mma", timing=timing, control_timing=dense_timing,
-                    max_linear_relative_rms=max_rms, logits_relative_rms=logits_rms, packed_projection_bytes=packed_bytes)
+        print(f"{name} passed: linear RMS {linear_rms:.6g}, logits RMS {logits_rms:.6g}")
+        return dict(result, status="passed", timing=timing, control_timing=dense_timing, logits_relative_rms=logits_rms)
     finally:
-        for parent, child, orig, _ in variants:
-            setattr(parent, child, orig)
+        for pair in variants:
+            setattr(pair.parent, pair.child, pair.original)
 
 
 def run_native(config, assets_root, pilot: bool) -> dict:
@@ -108,7 +173,7 @@ def run_native(config, assets_root, pilot: bool) -> dict:
     settings = config["evaluation"]
     windows = windows[:settings["timing_windows"]]
     modes = []
-    with torch.inference_mode():
+    with torch.inference_mode(), fp32_matmul_reduction():
         model = QwenModel(assets_root / "model")
         modes.append(dict(mode="fp32_reference", activation_dtype="float32", compute="dense",
                           timing=model.inference_seconds(windows, settings)))

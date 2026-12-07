@@ -94,8 +94,9 @@ def optional_gpu_tables(results: Path) -> dict[str, str]:
         path = native[-1]
         sections["native"] = table(
             "Thời gian forward native", path.relative_to(results).as_posix(),
-            ("Định dạng", "Activation", "Giây/cửa sổ", "RMS logits"),
-            ((r["mode"], r["activation_dtype"], f'{float(r["seconds_per_window"]):.5g}',
+            ("Định dạng", "Activation", "Kiểm tra", "Giây/cửa sổ", "RMS logits"),
+            ((r["mode"], r["activation_dtype"], r.get("status", "—"),
+              f'{float(r["seconds_per_window"]):.5g}' if r["seconds_per_window"] else "—",
               f'{float(r["logits_relative_rms"]):.5g}' if r["logits_relative_rms"] else "—")
              for r in read_csv_rows(path)),
         )

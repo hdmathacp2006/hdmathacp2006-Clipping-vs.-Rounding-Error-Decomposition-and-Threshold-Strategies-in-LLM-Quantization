@@ -1,6 +1,7 @@
 """Regression tests for aligned fixture, intervention estimands, and packed kernels."""
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -72,6 +73,71 @@ def test_native_repack_decodes_same_weights_for_all_four_strategies(bits):
         packed = pack_weights(values, method, bits)
         torch.testing.assert_close(packed.decode(), expected, rtol=2e-7, atol=1e-8)
         assert packed.codes.numel() == (values.numel() + 1) // 2 if bits == 4 else packed.codes.numel() == values.numel()
+
+
+@pytest.mark.parametrize("bad_window_length, expected_status", ((35, "rejected_linear"), (8, "rejected_logits")))
+def test_native_gate_records_corrupted_projection_without_timing(monkeypatch, bad_window_length, expected_status):
+    torch = pytest.importorskip("torch")
+    from src import native_evaluation
+    from src.evaluator import TokenWindow
+    from src.study_reporting import native_result_row
+
+    class TinyDecoder(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.projection = torch.nn.Linear(4, 4, bias=False)
+
+        def forward(self, input_ids, use_cache):
+            hidden = torch.nn.functional.one_hot(input_ids % 4, 4).float()
+            return SimpleNamespace(logits=self.projection(hidden))
+
+    class CorruptPackedLinear(torch.nn.Module):
+        def __init__(self, weights):
+            super().__init__()
+            self.weight = weights.decode()
+
+        def forward(self, hidden):
+            output = torch.nn.functional.linear(hidden, self.weight)
+            if hidden.shape[1] == bad_window_length:
+                output[:, -1, :] += 3
+            return output
+
+    def reject_timing(*_args):
+        pytest.fail("rejected configuration was timed")
+
+    decoder = TinyDecoder()
+    original = decoder.projection
+    model = SimpleNamespace(model=decoder, device="cpu", inference_seconds=reject_timing)
+    monkeypatch.setattr(native_evaluation, "make_linear", lambda weights, _bias: CorruptPackedLinear(weights))
+    windows = (TokenWindow(0, 0, tuple(range(35)), 1), TokenWindow(1, 0, tuple(range(8)), 1))
+    settings = dict(intervention=dict(native_dtype="float32", native_linear_rms_tolerance=.007,
+                                      native_logits_rms_tolerance=.08))
+    slots = list(native_evaluation.targets(decoder, ("projection.weight",)))
+    strategy = build_all_strategies({"group_size": 128})["minmax"]
+    result = native_evaluation.evaluate_packed(model, slots, "minmax_int4", 4, strategy, windows, settings)
+    row = native_result_row(result)
+    assert (row["status"], row["max_linear_module"], row["median_seconds"], decoder.projection) == (
+        expected_status, "projection", None, original,
+    )
+
+
+@pytest.mark.parametrize("bits", (4, 8))
+def test_fused_cuda_projection_covers_full_and_partial_tiles(bits):
+    torch = pytest.importorskip("torch")
+    if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
+        pytest.skip("requires CUDA with BF16 support")
+    pytest.importorskip("triton")
+    from src.native_evaluation import fp32_matmul_reduction, make_linear, rms_relative
+
+    generator = torch.Generator(device="cuda").manual_seed(31)
+    weights = torch.randn((67, 129), generator=generator, device="cuda", dtype=torch.bfloat16)
+    hidden = torch.randn((2, 23, 129), generator=generator, device="cuda", dtype=torch.bfloat16)
+    for strategy in build_all_strategies({"group_size": 128}).values():
+        packed = pack_weights(weights, strategy, bits)
+        with fp32_matmul_reduction():
+            expected = torch.nn.functional.linear(hidden, packed.decode().to(hidden.dtype))
+            actual = make_linear(packed, None)(hidden)
+        assert rms_relative(actual, expected) < .007
 
 
 def test_tiny_model_survives_all_arms_and_restores_exact_fp32(monkeypatch, tmp_path):
