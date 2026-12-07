@@ -102,4 +102,4 @@ After replay, create `01_A3.zip` next to the repository. The command checks snap
 & '.\.venv\Scripts\python.exe' scripts/package_submission.py
 ~~~
 
-The archive root is `doan-A3-01/`. To regenerate the PDF, install Markdown and pass the path to an installed Chromium-based browser to `scripts/render_report.py --browser`.
+The archive root is `doan-A3-01/`. To regenerate the PDF, install Markdown and pass the path to an installed Chromium-based browser to `scripts/render_report.py --browser`. Use `--source-base` with the GitHub repository URL ending in `/blob/main/` to produce source links that work on other machines.
