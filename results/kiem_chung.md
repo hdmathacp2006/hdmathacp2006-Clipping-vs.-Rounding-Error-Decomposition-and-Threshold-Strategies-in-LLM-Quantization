@@ -22,3 +22,11 @@ Pilot `a3-final-20261206-232708` lưu đủ 11 cấu hình, mỗi cấu hình c�
 
 - Giải nén ZIP và so từng tệp với workspace, sau đó tạo checkout thử với `core.autocrlf=true`. Cả snapshot full hiện tại và snapshot Asym lịch sử giữ byte gốc, kiểm manifest thành công. Các liên kết local trong báo cáo, README và bảng số liệu đều mở được.
 - Với riêng `requirements.txt`, pytest có 40 pass và 5 ca tùy chọn bỏ qua trong khoảng 8 giây. `run_all.py` chạy ngoại tuyến trong 165 giây. Cả hai bản [bảng tổng hợp](ket_qua.csv) có 160 dòng và năm cột xác định giống nhau. SHA-256 của năm cột là `BA6B6D42285ACF7B32EE38A77D06D19E331434DFB4739390A408A11F94A71249`.
+
+## Kiểm chứng fixture liền kề và bản ứng viên · 07/12/2026
+
+- [Fixture](../data/blocks/parent.json) có 196 tensor, mỗi tensor 16 khối 512 trọng số BF16. Chọn phân vị trên 6 lớp và đo trên 22 lớp giữ lại. Group128 đối xứng INT4 chọn P99 và giảm 8,48% MSE chuẩn hóa so với P100 trên các khối giữ lại. [Bảng calibration](a3/block_calibration.csv)
+- Bản ứng viên đã giải nén trong môi trường chỉ cài requirements.txt. Pytest có 49 ca đạt và 8 ca tùy chọn bỏ qua ở lượt kiểm sạch đầu tiên. Hai lượt CPU trên cùng bộ số liệu chạy trong 220 và 211 giây; mỗi lượt có 196 dòng. SHA-256 của năm cột xác định ở cả hai lượt khớp bản đóng gói: `5E2D440B48B1339BC026341683A11DF24211F6CCED34F1ADC219BA6F14799C3F`. [Bảng tổng hợp](ket_qua.csv)
+- Đo thông lượng logic và đỉnh cấp phát CPU riêng cho khôi phục INT4, INT8, FP16 và BF16. [Số đo](a3/restore_benchmark.csv) · [Thông tin máy](a3/restore_host.csv)
+- Packager chặn snapshot hỏng hoặc thiếu manifest, kiểm lại byte bên trong ZIP và giữ bản trước nếu phép kiểm thất bại. [Ba kiểm thử đóng gói](../tests/test_packaging.py)
+- Hai entrypoint Modal mới đã kiểm cú pháp; ablation chạy qua mô hình nhỏ trên PyTorch CPU và kiểm khôi phục FP32. Chờ pilot/full CUDA cho số liệu ablation và benchmark native. [Giao thức](../report/protocol_gpu.md)

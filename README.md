@@ -1,10 +1,25 @@
 # A3: Clipping or Rounding?
 
-Team 01 studies clipping and rounding errors when quantizing the weights of Qwen3-1.7B-Base. The four methods are MinMax, ACIQ-Laplace, Group128Asym, and symmetric Group128. The [main result](results/a3/threshold_curves.png) shows how both error components change as the clipping threshold moves, and marks the minimum total MSE on each tested grid.
+A3 measures clipping and rounding errors when quantizing the weights of Qwen3-1.7B-Base on WikiText-2. The [main result](results/a3/block_threshold_curves.png) sweeps clipping percentiles on aligned weight blocks from 196 tensors and marks the lowest measured normalized MSE on each held-out grid.
 
-## Reproduce the results in Windows PowerShell
+| Member | Method and responsibilities |
+| --- | --- |
+| Phi Hung (TV1) | MinMax, FP32/FP16/BF16 references, and result checks |
+| Quang Nhat (TV2) | ACIQ-Laplace, controlled clipping experiments, and Modal |
+| Phuoc Hung (TV3) | Group128Asym, paired confidence intervals, and benchmarking |
+| Phuc Tai (TV4) | Symmetric Group128, aligned weight fixtures, and packaging |
 
-Run these commands from the repository root. The pinned dependencies support Python 3.12 and 3.13.
+## Reproduce the CPU results
+
+From the repository root, run:
+
+~~~text
+pip install -r requirements.txt
+pytest -q
+python scripts/run_all.py --config config.yaml
+~~~
+
+Use Python 3.12 or 3.13. On Windows PowerShell, create a local environment and invoke it directly:
 
 ~~~powershell
 py -3.12 -m venv .venv
@@ -14,13 +29,13 @@ $Python = '.\.venv\Scripts\python.exe'
 & $Python scripts/run_all.py --config config.yaml
 ~~~
 
-Once the dependencies are installed, the tests and reproduction command use local data. The full benchmark took about four minutes during verification on Windows. It starts a separate process for each input size, and the largest case uses about 1 GiB of RAM for Python and NumPy arrays. If you reduce `analysis.complexity_sizes` to fit available RAM, record the change when comparing results.
+The CPU replay uses local fixtures and saved GPU snapshots, with no checkpoint download. The [verification log](results/kiem_chung.md) records measured run times. Reproduction writes the [seven-column results table](results/ket_qua.csv), [report tables](results/bang_bao_cao.md), threshold sweeps, paired intervals, and restore benchmarks. Exclude runtime and measured memory when comparing two runs. Floating-point reductions close to zero can vary in the last digits across platforms.
 
-The reproduction command regenerates the [seven-column results table](results/ket_qua.csv), [report tables](results/bang_bao_cao.md), threshold sweeps, counterexamples, confidence intervals, and log-log slopes. When comparing two runs, exclude the runtime and peak RSS columns. Floating-point values close to zero may differ in their last digits across platforms because of summation order.
+The CPU algorithms use NumPy 2.5.4. The Linux GPU image is pinned in [requirements-gpu.lock.txt](requirements-gpu.lock.txt) and includes PyTorch 2.15.0, Transformers 4.57.6, Safetensors 0.8.0, and Triton 3.9.0. [Data sources and licenses](data/SOURCE_AND_LICENSE.md) · [Aligned fixture provenance](data/blocks/parent.json)
 
-## Run a new evaluation matrix on Modal
+## Run on Modal
 
-Set up Modal and prepare the shared volume once for your workspace.
+Install Modal and prepare the shared volume once for your workspace.
 
 ~~~powershell
 $Python = '.\.venv\Scripts\python.exe'
@@ -29,40 +44,56 @@ $Python = '.\.venv\Scripts\python.exe'
 & $Python -m modal run 'scripts/run_modal.py::main' --run-id a3-assets --stage prepare
 ~~~
 
-Run the pilot and inspect its results.
+### Clipping and rounding ablation
+
+Run the CPU replay first to generate the calibration percentile, then run the pilot.
 
 ~~~powershell
 $Python = '.\.venv\Scripts\python.exe'
-$RunId = 'a3-final-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
-& $Python -m modal run 'scripts/run_modal.py::matrix' --run-id $RunId --stage pilot
-& $Python scripts/run_all.py --config config.yaml
-Import-Csv "results/matrix/$RunId/pilot/format_comparison.csv" | Format-Table
+$AblationId = 'a3-ablation-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+& $Python -m modal run 'scripts/run_modal.py::ablation' --run-id $AblationId --stage pilot
+if ($LASTEXITCODE -ne 0) { throw 'Ablation pilot failed' }
 ~~~
 
-Run the full evaluation in the same PowerShell session to reuse `$RunId`. Pilot and full results are stored in separate directories.
+After reviewing the pilot, run the full cohort with the same ID in the same PowerShell session.
 
 ~~~powershell
-& $Python -m modal run 'scripts/run_modal.py::matrix' --run-id $RunId --stage full
-& $Python scripts/run_all.py --config config.yaml
-Import-Csv "results/matrix/$RunId/full/format_comparison.csv" | Format-Table
+& $Python -m modal run 'scripts/run_modal.py::ablation' --run-id $AblationId --stage full
+if ($LASTEXITCODE -ne 0) { throw 'Ablation full run failed' }
 ~~~
 
-The matrix uses the same source checkpoint, documents, and evaluation windows for the FP32 reference, FP16 and BF16 storage, and all four integer quantization methods at INT4 and INT8. Each run records the GPU model, dependency versions, file sizes, and weight restoration time. Forward timings measure inference after the weights have been restored to FP32.
+### Native inference benchmark
 
-## Report and submission
+The pilot checks that packed INT4/INT8 linear layers match a dense control at the same activation dtype before recording timing. The fused path decodes packed weights inside the matrix multiplication tile and uses floating-point tensor-core arithmetic.
 
-- [PDF report](report/bao_cao.pdf), [Markdown source](report/bao_cao.md), [experiment predictions](report/du_doan.md), [team responsibilities](report/phan_cong.md), and [technical handoff](PROJECT_HANDOFF.md).
-- Files under `data/saved_runs/` retain their original bytes for SHA-256 verification. See [data sources and licenses](data/SOURCE_AND_LICENSE.md).
-- The packaging command creates `doan-A3-01.zip` next to the repository, with `doan-A3-01/` as the archive root.
+~~~powershell
+$Python = '.\.venv\Scripts\python.exe'
+$NativeId = 'a3-native-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+& $Python -m modal run 'scripts/run_modal.py::native' --run-id $NativeId --stage pilot
+if ($LASTEXITCODE -ne 0) { throw 'Native benchmark pilot failed' }
+~~~
 
-```powershell
+Run the full timing workload with the same ID after the pilot passes.
+
+~~~powershell
+& $Python -m modal run 'scripts/run_modal.py::native' --run-id $NativeId --stage full
+if ($LASTEXITCODE -ne 0) { throw 'Native benchmark full run failed' }
+~~~
+
+Both entrypoints check the pilot manifest and configuration before accepting a full run. Re-run the CPU entrypoint to produce `results/ablation/<run-id>/full/` and `results/native/<run-id>/full/`. To regenerate the standard 11-mode matrix, use `scripts/run_modal.py::matrix` with the same pilot/full pattern.
+
+## Known limitations
+
+The [saved standard matrix](results/matrix/a3-final-20261206-232708/full/format_comparison.csv) compares formats restored to FP32 before forward. Its timings describe that pipeline. The new GPU studies require separate pilot and full snapshots. The block sweeps measure sampled weights. Their bootstrap intervals describe the tested percentile grid and the selected layers, with one model checkpoint and one evaluation corpus.
+
+## Report and package
+
+[PDF report](report/bao_cao.pdf) · [Markdown source](report/bao_cao.md) · [Predictions](report/du_doan.md) · [GPU study protocol](report/protocol_gpu.md) · [Team responsibilities](report/phan_cong.md) · [Defense questions](report/bao_ve.md) · [Technical handoff](PROJECT_HANDOFF.md)
+
+After replay, create `01_A3.zip` next to the repository. The command checks snapshot SHA-256 values, runs the tests, and verifies archive contents before replacing any existing ZIP.
+
+~~~powershell
 & '.\.venv\Scripts\python.exe' scripts/package_submission.py
-```
+~~~
 
-To regenerate the PDF after updating the results, install Markdown and run the renderer with an existing Chrome installation. PDF rendering is separate from CPU reproduction.
-
-```powershell
-$Python = '.\.venv\Scripts\python.exe'
-& $Python -m pip install Markdown
-& $Python scripts/render_report.py --browser 'C:\Program Files\Google\Chrome\Application\chrome.exe'
-```
+The archive root is `doan-A3-01/`. To regenerate the PDF, install Markdown and pass the path to an installed Chromium-based browser to `scripts/render_report.py --browser`.

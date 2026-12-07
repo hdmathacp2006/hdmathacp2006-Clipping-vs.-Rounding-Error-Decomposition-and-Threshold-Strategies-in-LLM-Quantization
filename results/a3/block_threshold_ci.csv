@@ -1,0 +1,13 @@
+case,bits,granularity,layers,candidates,confidence,draws,heldout_best,ci_low,ci_high,p100_frequency
+clean,4,group,22,14,0.95,2000,0.995,0.995,0.995,0
+clean,4,group_asym,22,14,0.95,2000,0.995,0.995,0.995,0
+clean,4,tensor,22,14,0.95,2000,0.99,0.99,0.9925,0
+clean,8,group,22,14,0.95,2000,1,1,1,1
+clean,8,group_asym,22,14,0.95,2000,1,1,1,1
+clean,8,tensor,22,14,0.95,2000,1,1,1,1
+one_block_x10,4,group,22,14,0.95,2000,0.995,0.9925,0.995,0
+one_block_x10,4,group_asym,22,14,0.95,2000,0.995,0.995,0.9975,0
+one_block_x10,4,tensor,22,14,0.95,2000,0.999,0.9975,0.99925,0
+one_block_x10,8,group,22,14,0.95,2000,1,1,1,0.999
+one_block_x10,8,group_asym,22,14,0.95,2000,1,1,1,1
+one_block_x10,8,tensor,22,14,0.95,2000,1,1,1,1

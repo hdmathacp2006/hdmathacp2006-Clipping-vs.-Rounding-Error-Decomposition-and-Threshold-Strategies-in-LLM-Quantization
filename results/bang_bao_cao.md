@@ -68,38 +68,82 @@
 
 [Nguồn · a3/threshold_uncertainty.csv](../results/a3/threshold_uncertainty.csv)
 
+<!-- aligned -->
+### Ngưỡng chọn trên sáu lớp, đánh giá trên 22 lớp
+
+| Bit | Lưới | Phân vị chọn | MSE chuẩn hóa | Giảm so với P100 |
+| --- | --- | --- | --- | --- |
+| 4 | group | P99 | 0.014275 | 8.48% |
+| 4 | group_asym | P99.5 | 0.010605 | 4.54% |
+| 4 | tensor | P99 | 0.020193 | 65.62% |
+| 8 | group | P100 | 4.7668e-05 | 0.00% |
+| 8 | group_asym | P100 | 3.8635e-05 | 0.00% |
+| 8 | tensor | P100 | 0.00018163 | 0.00% |
+
+[Nguồn · a3/block_calibration.csv](../results/a3/block_calibration.csv)
+
+<!-- aligned_ci -->
+### Cực tiểu trên lớp giữ lại và CI theo cụm lớp
+
+| Bit | Lưới | Cực tiểu | CI phân vị 95% | Chạm P100 |
+| --- | --- | --- | --- | --- |
+| 4 | group | P99.5 | [P99.5; P99.5] | 0% |
+| 4 | group_asym | P99.5 | [P99.5; P99.5] | 0% |
+| 4 | tensor | P99 | [P99; P99.25] | 0% |
+| 8 | group | P100 | [P100; P100] | 100% |
+| 8 | group_asym | P100 | [P100; P100] | 100% |
+| 8 | tensor | P100 | [P100; P100] | 100% |
+
+[Nguồn · a3/block_threshold_ci.csv](../results/a3/block_threshold_ci.csv)
+
+<!-- restore_slopes -->
+### Hồi quy log–log của khôi phục CPU
+
+| Định dạng | Đại lượng | Lý thuyết | Độ dốc | R² |
+| --- | --- | --- | --- | --- |
+| BF16 | median_seconds | O(N) | 1.086 | 0.983 |
+| BF16 | peak_traced_bytes | O(N) | 0.999 | 1.000 |
+| FP16 | median_seconds | O(N) | 1.022 | 0.997 |
+| FP16 | peak_traced_bytes | O(N) | 0.999 | 1.000 |
+| INT4 | median_seconds | O(N) | 0.983 | 0.990 |
+| INT4 | peak_traced_bytes | O(N) | 0.945 | 0.999 |
+| INT8 | median_seconds | O(N) | 1.075 | 0.987 |
+| INT8 | peak_traced_bytes | O(N) | 0.940 | 0.999 |
+
+[Nguồn · a3/restore_slopes.csv](../results/a3/restore_slopes.csv)
+
 <!-- complexity -->
 ### Hệ số góc log–log trên toàn dải / dải lớn
 
 | Phương án | Pha | Thời gian lý thuyết | Thời gian | RSS | Cấp phát thêm |
 | --- | --- | --- | --- | --- | --- |
-| minmax | select | O(N) | 0.985 / 1.045 | 0.370 / 0.691 | 1.000 / 1.000 |
-| minmax | quantize | O(N) | 1.152 / 1.067 | 0.396 / 0.723 | 0.999 / 1.000 |
-| aciq_laplace | select | O(N + K) | 1.137 / 1.014 | 0.370 / 0.691 | 1.000 / 1.000 |
-| aciq_laplace | quantize | O(N) | 1.105 / 1.029 | 0.396 / 0.722 | 0.999 / 1.000 |
-| group128_asym | select | O(N) | 0.828 / 0.948 | 0.233 / 0.485 | 0.997 / 1.000 |
-| group128_asym | quantize | O(N) | 1.044 / 1.030 | 0.412 / 0.741 | 0.999 / 1.000 |
-| group128_quant | select | O(N) | 0.967 / 0.946 | 0.280 / 0.561 | 0.998 / 1.000 |
-| group128_quant | quantize | O(N) | 0.985 / 1.036 | 0.393 / 0.719 | 0.999 / 1.000 |
+| minmax | select | O(N) | 1.158 / 1.010 | 0.369 / 0.689 | 1.000 / 1.000 |
+| minmax | quantize | O(N) | 1.133 / 1.097 | 0.395 / 0.721 | 1.000 / 1.000 |
+| aciq_laplace | select | O(N + K) | 1.032 / 1.040 | 0.369 / 0.689 | 1.000 / 1.000 |
+| aciq_laplace | quantize | O(N) | 1.124 / 1.107 | 0.395 / 0.721 | 1.000 / 1.000 |
+| group128_asym | select | O(N) | 0.886 / 1.006 | 0.232 / 0.482 | 0.997 / 1.000 |
+| group128_asym | quantize | O(N) | 0.983 / 1.096 | 0.411 / 0.740 | 0.999 / 1.000 |
+| group128_quant | select | O(N) | 0.966 / 1.001 | 0.278 / 0.558 | 0.998 / 1.000 |
+| group128_quant | quantize | O(N) | 1.086 / 1.084 | 0.392 / 0.717 | 0.999 / 1.000 |
 
 [Nguồn · tv3/complexity_slopes.csv](../results/tv3/complexity_slopes.csv)
 
 <!-- model -->
 ### Chất lượng và chi phí lưu trữ cấp mô hình
 
-| Cấu hình | Run | Token | PPL | MSE trọng số | Byte trọng số | Forward (s) |
+| Cấu hình | PPL | MSE cắt | MSE tròn | MSE tổng | Byte | Forward (s) |
 | --- | --- | --- | --- | --- | --- | --- |
-| aciq_laplace_int4 | a3-final-20261206-232708 | 298876 | 85.68896 | 3.23058597285e-05 | 1949885435 | 0.52447 |
-| aciq_laplace_int8 | a3-final-20261206-232708 | 298876 | 12.63929 | 5.95618561987e-07 | 2654529099 | 0.52456 |
-| bfloat16_storage | a3-final-20261206-232708 | 298876 | 11.57942 | — | 4063581558 | 0.52067 |
-| float16_storage | a3-final-20261206-232708 | 298876 | 11.57942 | — | 4063581241 | 0.52090 |
-| fp32_reference | a3-final-20261206-232708 | 298876 | 11.57942 | — | 6882415323 | 0.52133 |
-| group128_asym_int4 | a3-final-20261206-232708 | 298876 | 14.15118 | 1.36606153481e-05 | 2004977043 | 0.52400 |
-| group128_asym_int8 | a3-final-20261206-232708 | 298876 | 11.58924 | 4.73069697054e-08 | 2709620803 | 0.52506 |
-| group128_quant_int4 | a3-final-20261206-232708 | 298876 | 14.49724 | 1.9151959247e-05 | 1993944851 | 0.52361 |
-| group128_quant_int8 | a3-final-20261206-232708 | 298876 | 11.62884 | 5.83275271586e-08 | 2698588459 | 0.52527 |
-| minmax_int4 | a3-final-20261206-232708 | 298876 | 1.625084e+07 | 0.000604943999786 | 1949883283 | 0.52056 |
-| minmax_int8 | a3-final-20261206-232708 | 298876 | 12.35162 | 2.35976578219e-06 | 2654527291 | 0.52372 |
+| aciq_laplace_int4 | 85.68896 | 2.905e-06 | 2.94e-05 | 3.231e-05 | 1949885435 | 0.52447 |
+| aciq_laplace_int8 | 12.63929 | 2.185e-07 | 3.772e-07 | 5.956e-07 | 2654529099 | 0.52456 |
+| bfloat16_storage | 11.57942 | — | — | — | 4063581558 | 0.52067 |
+| float16_storage | 11.57942 | — | — | — | 4063581241 | 0.52090 |
+| fp32_reference | 11.57942 | — | — | — | 6882415323 | 0.52133 |
+| group128_asym_int4 | 14.15118 | 1.17e-07 | 1.354e-05 | 1.366e-05 | 2004977043 | 0.52400 |
+| group128_asym_int8 | 11.58924 | 3.77e-10 | 4.693e-08 | 4.731e-08 | 2709620803 | 0.52506 |
+| group128_quant_int4 | 14.49724 | 0 | 1.915e-05 | 1.915e-05 | 1993944851 | 0.52361 |
+| group128_quant_int8 | 11.62884 | 0 | 5.833e-08 | 5.833e-08 | 2698588459 | 0.52527 |
+| minmax_int4 | 1.625084e+07 | 0 | 0.0006049 | 0.0006049 | 1949883283 | 0.52056 |
+| minmax_int8 | 12.35162 | 0 | 2.36e-06 | 2.36e-06 | 2654527291 | 0.52372 |
 
 [Nguồn · matrix/a3-final-20261206-232708/full/format_comparison.csv](../results/matrix/a3-final-20261206-232708/full/format_comparison.csv)
 
@@ -117,3 +161,9 @@
 | float16_storage | bfloat16_storage | 62 | -0.00000 | [-0.00000; +0.00000] |
 
 [Nguồn · matrix/a3-final-20261206-232708/full/paired_ci.csv](../results/matrix/a3-final-20261206-232708/full/paired_ci.csv)
+
+<!-- intervention -->
+Ablation cấp mô hình đang chờ lượt Modal full. Các nhánh và chỉ số đã ghi trong [giao thức GPU](../report/protocol_gpu.md).
+
+<!-- native -->
+Thời gian suy luận trực tiếp theo định dạng đang chờ lượt Modal full có kiểm tra tương đương.

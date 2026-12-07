@@ -15,94 +15,130 @@ minmax/INT8,Qwen3-1.7B-Base/k_proj/outlier,8192,4.21220617582e-05,,,ThanhVien1; 
 aciq_laplace/INT8,Qwen3-1.7B-Base/k_proj/outlier,8192,0.000802440513979,,,ThanhVien2; c=0.2883422465250565; weight MSE
 group128_asym/INT8,Qwen3-1.7B-Base/k_proj/outlier,8192,2.42426165858e-07,,,ThanhVien3; c=0.134613037109375; weight MSE
 group128_quant/INT8,Qwen3-1.7B-Base/k_proj/outlier,8192,7.30137192698e-07,,,ThanhVien4; c=0.17186737060546875; weight MSE
-minmax,CPU benchmark/select,4096,,0.000210799975321,37113856,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/select,16384,,0.000956299947575,37900288,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/select,65536,,0.00256379996426,40284160,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/select,131072,,0.00785980001092,43556864,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/select,262144,,0.0103585999459,49512448,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/select,524288,,0.0238238999154,62140416,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/select,1048576,,0.0411286000162,87343104,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/select,2097152,,0.0980231000576,137658368,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/select,4194304,,0.20021569985,238481408,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/select,8388608,,0.39724229998,439603200,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/select,16777216,,0.806189599913,842330112,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/quantize,4096,,0.000109400134534,37261312,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/quantize,16384,,0.000246499897912,38236160,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/quantize,65536,,0.00491559994407,41000960,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/quantize,131072,,0.00871310010552,44855296,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/quantize,262144,,0.0175191999879,52342784,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/quantize,524288,,0.0328659000807,67739648,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/quantize,1048576,,0.0664139001165,97779712,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/quantize,2097152,,0.144645000109,158822400,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/quantize,4194304,,0.290729400003,280322048,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/quantize,8388608,,0.601033200044,523722752,ThanhVien1; median runtime; peak RSS
-minmax,CPU benchmark/quantize,16777216,,1.53672839981,1010065408,ThanhVien1; median runtime; peak RSS
-aciq_laplace,CPU benchmark/select,4096,,8.56001861393e-05,37281792,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/select,16384,,0.000145100057125,37838848,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/select,65536,,0.00170579995029,40058880,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/select,131072,,0.00467709987424,43606016,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/select,262144,,0.0106929000467,49709056,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/select,524288,,0.0229597000871,62205952,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/select,1048576,,0.0403521999251,87502848,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/select,2097152,,0.0793664997909,137719808,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/select,4194304,,0.165810599923,238530560,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/select,8388608,,0.341272300109,439640064,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/select,16777216,,0.782013799995,842366976,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/quantize,4096,,0.000123200006783,37154816,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/quantize,16384,,0.000691499793902,38227968,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/quantize,65536,,0.00446779979393,41119744,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/quantize,131072,,0.0105584000703,44892160,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/quantize,262144,,0.021150900051,52432896,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/quantize,524288,,0.0384623999707,67715072,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/quantize,1048576,,0.0805563000031,97857536,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/quantize,2097152,,0.157140600029,158797824,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/quantize,4194304,,0.319632999832,280514560,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/quantize,8388608,,0.639149599941,523493376,ThanhVien2; median runtime; peak RSS
-aciq_laplace,CPU benchmark/quantize,16777216,,1.5965892002,1010069504,ThanhVien2; median runtime; peak RSS
-group128_asym,CPU benchmark/select,4096,,0.00019170017913,37191680,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/select,16384,,0.000156899914145,37265408,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/select,65536,,0.000428500119597,38170624,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/select,131072,,0.00150029989891,39612416,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/select,262144,,0.00145930005237,41185280,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/select,524288,,0.00453750020824,45703168,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/select,1048576,,0.0093347998336,54140928,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/select,2097152,,0.0118505000137,71639040,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/select,4194304,,0.0256340999622,105816064,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/select,8388608,,0.0537782001775,174272512,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/select,16777216,,0.0923178000376,310820864,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/quantize,4096,,0.000300199957564,37507072,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/quantize,16384,,0.0010595000349,38428672,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/quantize,65536,,0.00405799993314,41508864,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/quantize,131072,,0.0124035000335,46166016,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/quantize,262144,,0.0252392000984,54792192,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/quantize,524288,,0.0435590001289,71639040,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/quantize,1048576,,0.081549399998,106184704,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/quantize,2097152,,0.184125500033,174686208,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/quantize,4194304,,0.354776700027,311955456,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/quantize,8388608,,0.752395799849,586752000,ThanhVien3; median runtime; peak RSS
-group128_asym,CPU benchmark/quantize,16777216,,1.81233850005,1135329280,ThanhVien3; median runtime; peak RSS
-group128_quant,CPU benchmark/select,4096,,6.03999942541e-05,37036032,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/select,16384,,8.81999731064e-05,37486592,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/select,65536,,0.000754700042307,38944768,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/select,131072,,0.0017216000706,40181760,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/select,262144,,0.00299410009757,43483136,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/select,524288,,0.00452620000578,49729536,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/select,1048576,,0.00902660004795,62377984,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/select,2097152,,0.0206590001471,87785472,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/select,4194304,,0.0341203999706,138248192,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/select,8388608,,0.0720681000967,239071232,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/select,16777216,,0.137888099998,441049088,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/quantize,4096,,0.000309099908918,37666816,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/quantize,16384,,0.00134609988891,38100992,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/quantize,65536,,0.00557569996454,41086976,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/quantize,131072,,0.01050019986,45117440,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/quantize,262144,,0.0166358000133,52617216,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/quantize,524288,,0.0363516998477,67211264,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/quantize,1048576,,0.0684640000109,97165312,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/quantize,2097152,,0.1505932,157294592,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/quantize,4194304,,0.280557899969,277250048,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/quantize,8388608,,0.580060699955,516972544,ThanhVien4; median runtime; peak RSS
-group128_quant,CPU benchmark/quantize,16777216,,1.33444869984,995807232,ThanhVien4; median runtime; peak RSS
+minmax,CPU benchmark/select,4096,,4.77000139654e-05,37605376,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/select,16384,,9.84999351203e-05,38256640,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/select,65536,,0.00185519992374,40648704,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/select,131072,,0.0047544001136,43769856,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/select,262144,,0.00864090002142,50020352,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/select,524288,,0.0165780000389,62910464,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/select,1048576,,0.0368572999723,87883776,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/select,2097152,,0.0729356999509,138203136,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/select,4194304,,0.125012499979,238747648,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/select,8388608,,0.249523499981,440242176,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/select,16777216,,0.648041399894,842838016,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/quantize,4096,,7.73000065237e-05,37572608,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/quantize,16384,,0.000481200171635,38567936,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/quantize,65536,,0.00270449998789,41287680,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/quantize,131072,,0.00633040000685,45109248,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/quantize,262144,,0.0131173001137,52850688,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/quantize,524288,,0.025617999956,68055040,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/quantize,1048576,,0.0519298000727,98349056,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/quantize,2097152,,0.109472300159,159100928,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/quantize,4194304,,0.227755800122,280981504,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/quantize,8388608,,0.448576299939,524132352,ThanhVien1; median runtime; peak RSS
+minmax,CPU benchmark/quantize,16777216,,1.43149540015,1010651136,ThanhVien1; median runtime; peak RSS
+aciq_laplace,CPU benchmark/select,4096,,5.97999896854e-05,37634048,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/select,16384,,0.000670300098136,38150144,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/select,65536,,0.00143930013292,40857600,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/select,131072,,0.00296740001068,43728896,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/select,262144,,0.00638530007564,50106368,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/select,524288,,0.0129980999045,62791680,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/select,1048576,,0.0254831998609,87830528,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/select,2097152,,0.0552290999331,138153984,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/select,4194304,,0.107589200139,238891008,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/select,8388608,,0.223321399884,440172544,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/select,16777216,,0.494202600094,842866688,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/quantize,4096,,9.59001481533e-05,37724160,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/quantize,16384,,0.000485799973831,38367232,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/quantize,65536,,0.00244479998946,41304064,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/quantize,131072,,0.00639830017462,45199360,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/quantize,262144,,0.0129100999329,52785152,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/quantize,524288,,0.025468399981,67739648,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/quantize,1048576,,0.0547710999381,98263040,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/quantize,2097152,,0.103845400037,159088640,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/quantize,4194304,,0.212355200201,280907776,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/quantize,8388608,,0.533821299905,524111872,ThanhVien2; median runtime; peak RSS
+aciq_laplace,CPU benchmark/quantize,16777216,,1.39124109992,1010495488,ThanhVien2; median runtime; peak RSS
+group128_asym,CPU benchmark/select,4096,,7.22000841051e-05,37539840,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/select,16384,,0.000114700058475,37814272,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/select,65536,,0.000203999923542,38522880,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/select,131072,,0.000627799890935,39669760,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/select,262144,,0.00120129995048,41746432,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/select,524288,,0.00206610001624,46153728,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/select,1048576,,0.00411930005066,54546432,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/select,2097152,,0.00916949985549,72019968,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/select,4194304,,0.0170562998392,105938944,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/select,8388608,,0.0358473998494,174374912,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/select,16777216,,0.0748172001913,311324672,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/quantize,4096,,0.000523700146005,37687296,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/quantize,16384,,0.000998900039122,38858752,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/quantize,65536,,0.00307679991238,41934848,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/quantize,131072,,0.00944900000468,46272512,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/quantize,262144,,0.0163062999491,55025664,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/quantize,524288,,0.029961100081,72073216,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/quantize,1048576,,0.0610952000134,106287104,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/quantize,2097152,,0.121143599972,174964736,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/quantize,4194304,,0.245992599986,312451072,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/quantize,8388608,,0.562119700015,587087872,ThanhVien3; median runtime; peak RSS
+group128_asym,CPU benchmark/quantize,16777216,,1.73866040003,1135849472,ThanhVien3; median runtime; peak RSS
+group128_quant,CPU benchmark/select,4096,,5.33999409527e-05,37580800,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/select,16384,,6.16998877376e-05,37945344,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/select,65536,,0.000553800025955,39391232,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/select,131072,,0.000925099942833,40767488,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/select,262144,,0.0016675000079,44109824,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/select,524288,,0.00314170005731,50122752,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/select,1048576,,0.00735599990003,62853120,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/select,2097152,,0.0128349000588,88027136,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/select,4194304,,0.0255352999084,138686464,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/select,8388608,,0.0539303000551,239546368,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/select,16777216,,0.107267100131,441217024,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/quantize,4096,,0.00017729983665,37703680,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/quantize,16384,,0.000269799958915,38604800,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/quantize,65536,,0.00268870010041,41328640,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/quantize,131072,,0.00695830001496,45400064,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/quantize,262144,,0.0117538000923,53055488,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/quantize,524288,,0.0240020998754,67612672,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/quantize,1048576,,0.0492810998112,97386496,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/quantize,2097152,,0.103652700083,157499392,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/quantize,4194304,,0.20730879996,277319680,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/quantize,8388608,,0.420310999965,517410816,ThanhVien4; median runtime; peak RSS
+group128_quant,CPU benchmark/quantize,16777216,,1.19852959993,996233216,ThanhVien4; median runtime; peak RSS
+group128_quant/INT4,aligned blocks/clean/held-out layers,22,0.0142745312378,,,ThanhVien4; normalized weight MSE at calibration percentile 0.99
+group128_asym/INT4,aligned blocks/clean/held-out layers,22,0.0106052758552,,,ThanhVien3; normalized weight MSE at calibration percentile 0.995
+minmax/INT4,aligned blocks/clean/held-out layers,22,0.0201926116814,,,ThanhVien1; normalized weight MSE at calibration percentile 0.99
+group128_quant/INT8,aligned blocks/clean/held-out layers,22,4.76675733317e-05,,,ThanhVien4; normalized weight MSE at calibration percentile 1.0
+group128_asym/INT8,aligned blocks/clean/held-out layers,22,3.86351778169e-05,,,ThanhVien3; normalized weight MSE at calibration percentile 1.0
+minmax/INT8,aligned blocks/clean/held-out layers,22,0.000181632804383,,,ThanhVien1; normalized weight MSE at calibration percentile 1.0
+group128_quant/INT4,aligned blocks/one_block_x10/held-out layers,22,0.0153281563439,,,ThanhVien4; normalized weight MSE at calibration percentile 0.99
+group128_asym/INT4,aligned blocks/one_block_x10/held-out layers,22,0.0110154870136,,,ThanhVien3; normalized weight MSE at calibration percentile 0.995
+minmax/INT4,aligned blocks/one_block_x10/held-out layers,22,0.0867763746886,,,ThanhVien1; normalized weight MSE at calibration percentile 0.9975
+group128_quant/INT8,aligned blocks/one_block_x10/held-out layers,22,5.03003509886e-05,,,ThanhVien4; normalized weight MSE at calibration percentile 1.0
+group128_asym/INT8,aligned blocks/one_block_x10/held-out layers,22,3.99444882978e-05,,,ThanhVien3; normalized weight MSE at calibration percentile 1.0
+minmax/INT8,aligned blocks/one_block_x10/held-out layers,22,0.00107067428523,,,ThanhVien1; normalized weight MSE at calibration percentile 1.0
+int4,CPU benchmark/restore,4096,,8.69000796229e-05,54928,ThanhVien3; restoration median runtime; peak traced bytes
+int8,CPU benchmark/restore,4096,,2.37999483943e-05,50640,ThanhVien3; restoration median runtime; peak traced bytes
+fp16,CPU benchmark/restore,4096,,1.91999133676e-05,16480,ThanhVien3; restoration median runtime; peak traced bytes
+bf16,CPU benchmark/restore,4096,,1.8100021407e-05,33060,ThanhVien3; restoration median runtime; peak traced bytes
+int4,CPU benchmark/restore,16384,,0.00019729998894,181904,ThanhVien3; restoration median runtime; peak traced bytes
+int8,CPU benchmark/restore,16384,,5.49000687897e-05,165328,ThanhVien3; restoration median runtime; peak traced bytes
+fp16,CPU benchmark/restore,16384,,6.89998269081e-05,65632,ThanhVien3; restoration median runtime; peak traced bytes
+bf16,CPU benchmark/restore,16384,,4.32000961155e-05,131364,ThanhVien3; restoration median runtime; peak traced bytes
+int4,CPU benchmark/restore,65536,,0.000628700014204,624272,ThanhVien3; restoration median runtime; peak traced bytes
+int8,CPU benchmark/restore,65536,,0.000187700148672,558544,ThanhVien3; restoration median runtime; peak traced bytes
+fp16,CPU benchmark/restore,65536,,0.000269000185654,262240,ThanhVien3; restoration median runtime; peak traced bytes
+bf16,CPU benchmark/restore,65536,,0.000147100072354,524580,ThanhVien3; restoration median runtime; peak traced bytes
+int4,CPU benchmark/restore,262144,,0.0035337000154,2393744,ThanhVien3; restoration median runtime; peak traced bytes
+int8,CPU benchmark/restore,262144,,0.0014873999171,2131408,ThanhVien3; restoration median runtime; peak traced bytes
+fp16,CPU benchmark/restore,262144,,0.00152339995839,1048672,ThanhVien3; restoration median runtime; peak traced bytes
+bf16,CPU benchmark/restore,262144,,0.00164120015688,2097444,ThanhVien3; restoration median runtime; peak traced bytes
+int4,CPU benchmark/restore,1048576,,0.0154191998299,9471632,ThanhVien3; restoration median runtime; peak traced bytes
+int8,CPU benchmark/restore,1048576,,0.00708000012673,8422864,ThanhVien3; restoration median runtime; peak traced bytes
+fp16,CPU benchmark/restore,1048576,,0.00592769985087,4194400,ThanhVien3; restoration median runtime; peak traced bytes
+bf16,CPU benchmark/restore,1048576,,0.00444350019097,8388900,ThanhVien3; restoration median runtime; peak traced bytes
+int4,CPU benchmark/restore,4194304,,0.0627589998767,37783184,ThanhVien3; restoration median runtime; peak traced bytes
+int8,CPU benchmark/restore,4194304,,0.0289612999186,33588688,ThanhVien3; restoration median runtime; peak traced bytes
+fp16,CPU benchmark/restore,4194304,,0.0190047000069,16777312,ThanhVien3; restoration median runtime; peak traced bytes
+bf16,CPU benchmark/restore,4194304,,0.0260821001139,33554724,ThanhVien3; restoration median runtime; peak traced bytes
 aciq_laplace_int4,WikiText-2 / archived qwen1p7b-b2,298876,67303.2294369,118.166605143,704691800,ThanhVien2 (current owner); PPL=85.6889613108192; elapsed evaluation seconds; saved variant bytes
 aciq_laplace_int8,WikiText-2 / archived qwen1p7b-b2,298876,23131.8525622,118.278584739,1409335480,ThanhVien2 (current owner); PPL=12.639290452951814; elapsed evaluation seconds; saved variant bytes
 bfloat16,WikiText-2 / archived qwen1p7b-b2,298876,0,118.435778868,2818594896,ThanhVien1 (current owner); PPL=11.579419803644045; elapsed evaluation seconds; saved variant bytes

@@ -1,0 +1,9 @@
+mode,metric,theory,slope,r_squared
+bf16,median_seconds,O(N),1.085681437,0.983408866569
+bf16,peak_traced_bytes,O(N),0.998942631115,0.999999313559
+fp16,median_seconds,O(N),1.02187181289,0.997367718386
+fp16,peak_traced_bytes,O(N),0.999303796278,0.999999702354
+int4,median_seconds,O(N),0.983379446428,0.989739861944
+int4,peak_traced_bytes,O(N),0.945372111474,0.999066298242
+int8,median_seconds,O(N),1.07519206781,0.986978612321
+int8,peak_traced_bytes,O(N),0.940174274586,0.99889002795
