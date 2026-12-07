@@ -163,7 +163,35 @@
 [Nguồn · matrix/a3-final-20261206-232708/full/paired_ci.csv](../results/matrix/a3-final-20261206-232708/full/paired_ci.csv)
 
 <!-- intervention -->
-Ablation cấp mô hình đang chờ lượt Modal full. Các nhánh và chỉ số đã ghi trong [giao thức GPU](../report/protocol_gpu.md).
+### Hiệu ứng ghép cặp của ablation
+
+| Hiệu ứng | Δ NLL/token | CI 95% | Δ NLL/đơn vị MSE |
+| --- | --- | --- | --- |
+| aciq_clip_only - fp32_reference | +0.070268 | [+0.067133; +0.073415] | 3.2165e+05 |
+| aciq_round_only - fp32_reference | +0.011005 | [+0.01017; +0.011911] | 29177 |
+| aciq_clip_round - fp32_reference | +0.087581 | [+0.083854; +0.091369] | 1.4704e+05 |
+| group128_p100 - fp32_reference | +0.22473 | [+0.21605; +0.23339] | 11734 |
+| group128_calibrated - fp32_reference | +2.3365 | [+2.2375; +2.4389] | 1.3409e+05 |
+| group128_calibrated - group128_p100 | +2.1118 | [+2.0179; +2.2093] | — |
+| clipping_x_rounding | +0.0063081 | [+0.0052587; +0.0073609] | — |
+
+[Nguồn · ablation/a3-ablation-20261207-233912/full/paired_ci.csv](../results/ablation/a3-ablation-20261207-233912/full/paired_ci.csv)
 
 <!-- native -->
-Thời gian suy luận trực tiếp theo định dạng đang chờ lượt Modal full có kiểm tra tương đương.
+### Thời gian forward native
+
+| Định dạng | Activation | Kiểm tra | Giây/cửa sổ | RMS logits |
+| --- | --- | --- | --- | --- |
+| fp32_reference | float32 | baseline | 0.063844 | — |
+| float16_storage | float16 | baseline | 0.03766 | — |
+| bfloat16_storage | bfloat16 | baseline | 0.037976 | — |
+| minmax_int4 | bfloat16 | rejected_logits | — | 1.1094 |
+| minmax_int8 | bfloat16 | passed | 0.044851 | 0.0070728 |
+| aciq_laplace_int4 | bfloat16 | passed | 0.1881 | 0.015975 |
+| aciq_laplace_int8 | bfloat16 | passed | 0.045043 | 0.0062914 |
+| group128_asym_int4 | bfloat16 | passed | 0.51738 | 0.010604 |
+| group128_asym_int8 | bfloat16 | passed | 0.44212 | 0.0066405 |
+| group128_quant_int4 | bfloat16 | passed | 0.51728 | 0.0061261 |
+| group128_quant_int8 | bfloat16 | passed | 0.44204 | 0.0055923 |
+
+[Nguồn · native/a3-native-20261208-001437/full/inference.csv](../results/native/a3-native-20261208-001437/full/inference.csv)

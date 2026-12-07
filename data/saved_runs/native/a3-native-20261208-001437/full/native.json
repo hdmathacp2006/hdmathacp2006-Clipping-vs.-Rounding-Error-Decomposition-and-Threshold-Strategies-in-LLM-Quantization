@@ -1,0 +1,305 @@
+{
+  "assets": {
+    "dataset_parquet": "dataset/wikitext-2-raw-v1/test-00000-of-00001.parquet",
+    "dataset_repo": "Salesforce/wikitext",
+    "dataset_revision": "b08601e04326c79dfdd32d625aee71d232d685c3",
+    "dataset_sha256": "5f1bea067869d04849c0f975a2b29c4ff47d867f484f5010ea5e861eab246d91",
+    "model_repo": "Qwen/Qwen3-1.7B-Base",
+    "model_revision": "ea980cb0a6c2ae4b936e82123acc929f1cec04c1"
+  },
+  "checkout_commit": "c80a2dd4dffcb4acdc7d9b4c42e1ba22cda49fa6",
+  "config_fingerprint": "9894123788c65dcf3a81ac4364031183111e7b42ccc374d9e2283d35d939e524",
+  "cuda": "13.2",
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "gpu_function_seconds": 152.303084106,
+  "launcher_sha256": "393615abca9d0be1384dba1da26bc9c3c541bfc0cd2a48127ccf7cc96801509a",
+  "modes": [
+    {
+      "activation_dtype": "float32",
+      "compute": "dense",
+      "mode": "fp32_reference",
+      "timing": {
+        "batch_size": 1,
+        "seconds": [
+          0.5107552079999991,
+          0.5113322230000001,
+          0.5104832110000004
+        ],
+        "windows": 8
+      }
+    },
+    {
+      "activation_dtype": "float16",
+      "compute": "dense",
+      "mode": "float16_storage",
+      "timing": {
+        "batch_size": 1,
+        "seconds": [
+          0.2905222920000021,
+          0.3012825379999988,
+          0.30130871900000145
+        ],
+        "windows": 8
+      }
+    },
+    {
+      "activation_dtype": "bfloat16",
+      "compute": "dense",
+      "mode": "bfloat16_storage",
+      "timing": {
+        "batch_size": 1,
+        "seconds": [
+          0.3038088320000014,
+          0.30994907199999844,
+          0.296389216999998
+        ],
+        "windows": 8
+      }
+    },
+    {
+      "activation_dtype": "bfloat16",
+      "compute": "fused_decode_float_mma",
+      "linear_rms_limit": 0.007,
+      "logits_relative_rms": 1.1094341278076172,
+      "logits_rms_limit": 0.08,
+      "max_linear_module": "model.layers.19.mlp.down_proj",
+      "max_linear_relative_rms": 0.00012552534462884068,
+      "mode": "minmax_int4",
+      "packed_projection_bytes": 704644052,
+      "status": "rejected_logits",
+      "windows": 8
+    },
+    {
+      "activation_dtype": "bfloat16",
+      "compute": "fused_decode_float_mma",
+      "control_timing": {
+        "batch_size": 1,
+        "seconds": [
+          0.2943569660000023,
+          0.2982396549999997,
+          0.30007991999999817
+        ],
+        "windows": 8
+      },
+      "linear_rms_limit": 0.007,
+      "logits_relative_rms": 0.007072846405208111,
+      "logits_rms_limit": 0.08,
+      "max_linear_module": "model.layers.18.mlp.down_proj",
+      "max_linear_relative_rms": 0.00021497350826393813,
+      "mode": "minmax_int8",
+      "packed_projection_bytes": 1409287124,
+      "status": "passed",
+      "timing": {
+        "batch_size": 1,
+        "seconds": [
+          0.3588099729999996,
+          0.3546016690000009,
+          0.3652246289999965
+        ],
+        "windows": 8
+      },
+      "windows": 8
+    },
+    {
+      "activation_dtype": "bfloat16",
+      "compute": "fused_decode_float_mma",
+      "control_timing": {
+        "batch_size": 1,
+        "seconds": [
+          0.30023155300000326,
+          0.30160263900000217,
+          0.29724315100000354
+        ],
+        "windows": 8
+      },
+      "linear_rms_limit": 0.007,
+      "logits_relative_rms": 0.015975050628185272,
+      "logits_rms_limit": 0.08,
+      "max_linear_module": "model.layers.27.mlp.down_proj",
+      "max_linear_relative_rms": 0.00028625858249142766,
+      "mode": "aciq_laplace_int4",
+      "packed_projection_bytes": 704644052,
+      "status": "passed",
+      "timing": {
+        "batch_size": 1,
+        "seconds": [
+          1.5046616220000004,
+          1.5048010789999964,
+          1.5054527689999944
+        ],
+        "windows": 8
+      },
+      "windows": 8
+    },
+    {
+      "activation_dtype": "bfloat16",
+      "compute": "fused_decode_float_mma",
+      "control_timing": {
+        "batch_size": 1,
+        "seconds": [
+          0.2961690180000005,
+          0.3008215009999944,
+          0.2997813500000035
+        ],
+        "windows": 8
+      },
+      "linear_rms_limit": 0.007,
+      "logits_relative_rms": 0.006291416473686695,
+      "logits_rms_limit": 0.08,
+      "max_linear_module": "model.layers.27.mlp.down_proj",
+      "max_linear_relative_rms": 0.0002750800922513008,
+      "mode": "aciq_laplace_int8",
+      "packed_projection_bytes": 1409287124,
+      "status": "passed",
+      "timing": {
+        "batch_size": 1,
+        "seconds": [
+          0.3603459650000005,
+          0.36126635299999776,
+          0.36026433800000035
+        ],
+        "windows": 8
+      },
+      "windows": 8
+    },
+    {
+      "activation_dtype": "bfloat16",
+      "compute": "fused_decode_float_mma",
+      "control_timing": {
+        "batch_size": 1,
+        "seconds": [
+          0.34262141800000023,
+          0.33400549599999607,
+          0.32664382699999805
+        ],
+        "windows": 8
+      },
+      "linear_rms_limit": 0.007,
+      "logits_relative_rms": 0.010603711009025574,
+      "logits_rms_limit": 0.08,
+      "max_linear_module": "model.layers.27.mlp.down_proj",
+      "max_linear_relative_rms": 0.00028496369486674666,
+      "mode": "group128_asym_int4",
+      "packed_projection_bytes": 759693312,
+      "status": "passed",
+      "timing": {
+        "batch_size": 1,
+        "seconds": [
+          4.139011670000002,
+          4.142404809000013,
+          4.139039948999994
+        ],
+        "windows": 8
+      },
+      "windows": 8
+    },
+    {
+      "activation_dtype": "bfloat16",
+      "compute": "fused_decode_float_mma",
+      "control_timing": {
+        "batch_size": 1,
+        "seconds": [
+          0.295152090000002,
+          0.2968156379999982,
+          0.2984358570000012
+        ],
+        "windows": 8
+      },
+      "linear_rms_limit": 0.007,
+      "logits_relative_rms": 0.006640464533120394,
+      "logits_rms_limit": 0.08,
+      "max_linear_module": "model.layers.24.mlp.down_proj",
+      "max_linear_relative_rms": 0.00027055040118284523,
+      "mode": "group128_asym_int8",
+      "packed_projection_bytes": 1464336384,
+      "status": "passed",
+      "timing": {
+        "batch_size": 1,
+        "seconds": [
+          3.5369966460000057,
+          3.5370431039999914,
+          3.5362145789999886
+        ],
+        "windows": 8
+      },
+      "windows": 8
+    },
+    {
+      "activation_dtype": "bfloat16",
+      "compute": "fused_decode_float_mma",
+      "control_timing": {
+        "batch_size": 1,
+        "seconds": [
+          0.2985599440000044,
+          0.2946037239999981,
+          0.30303344799999365
+        ],
+        "windows": 8
+      },
+      "linear_rms_limit": 0.007,
+      "logits_relative_rms": 0.006126125808805227,
+      "logits_rms_limit": 0.08,
+      "max_linear_module": "model.layers.27.mlp.down_proj",
+      "max_linear_relative_rms": 0.0003587961255107075,
+      "mode": "group128_quant_int4",
+      "packed_projection_bytes": 759693312,
+      "status": "passed",
+      "timing": {
+        "batch_size": 1,
+        "seconds": [
+          4.138753479000002,
+          4.1382347760000044,
+          4.137079671000009
+        ],
+        "windows": 8
+      },
+      "windows": 8
+    },
+    {
+      "activation_dtype": "bfloat16",
+      "compute": "fused_decode_float_mma",
+      "control_timing": {
+        "batch_size": 1,
+        "seconds": [
+          0.29999820099999397,
+          0.29667975199998864,
+          0.30147128000001544
+        ],
+        "windows": 8
+      },
+      "linear_rms_limit": 0.007,
+      "logits_relative_rms": 0.005592272616922855,
+      "logits_rms_limit": 0.08,
+      "max_linear_module": "model.layers.13.self_attn.v_proj",
+      "max_linear_relative_rms": 0.0003061196766793728,
+      "mode": "group128_quant_int8",
+      "packed_projection_bytes": 1464336384,
+      "status": "passed",
+      "timing": {
+        "batch_size": 1,
+        "seconds": [
+          3.5359358480000083,
+          3.5373037709999835,
+          3.5363497259999974
+        ],
+        "windows": 8
+      },
+      "windows": 8
+    }
+  ],
+  "packages": {
+    "accelerate": "1.7.0",
+    "huggingface-hub": "0.36.0",
+    "numpy": "2.5.4",
+    "pyarrow": "19.0.1",
+    "safetensors": "0.8.0",
+    "torch": "2.15.0",
+    "transformers": "4.57.6",
+    "triton": "3.9.0"
+  },
+  "pilot": false,
+  "protocol_sha256": "b2f384c07465e24fbe9812895c2086aa71ca6855bb171d6329d64026ec4952d7",
+  "run_id": "a3-native-20261208-001437",
+  "source_sha256": "1a6ab4ca1fa9dea6753274726c685f2a3c83d04e29ba4da58d27f7b6c4da87dc",
+  "windows_sha256": "1972bea7ac6a31e9d45f371280b31735535890a5b43d5c3c04f22382cd0e02aa"
+}

@@ -1,0 +1,205 @@
+{
+  "assets": {
+    "dataset_parquet": "dataset/wikitext-2-raw-v1/test-00000-of-00001.parquet",
+    "dataset_repo": "Salesforce/wikitext",
+    "dataset_revision": "b08601e04326c79dfdd32d625aee71d232d685c3",
+    "dataset_sha256": "5f1bea067869d04849c0f975a2b29c4ff47d867f484f5010ea5e861eab246d91",
+    "model_repo": "Qwen/Qwen3-1.7B-Base",
+    "model_revision": "ea980cb0a6c2ae4b936e82123acc929f1cec04c1"
+  },
+  "calibration_sha256": "351783f2302b67d00a8fcfcfbda5e70925a004062ed5fe143e3afb432f498929",
+  "checkout_commit": "c80a2dd4dffcb4acdc7d9b4c42e1ba22cda49fa6",
+  "config_fingerprint": "9894123788c65dcf3a81ac4364031183111e7b42ccc374d9e2283d35d939e524",
+  "cuda": "13.2",
+  "elapsed_seconds": 23.669545258,
+  "evaluation": {
+    "aciq_clip_only": {
+      "doc_stats": [
+        {
+          "doc_index": 0,
+          "nll": 987.4517286777955,
+          "tokens": 383
+        },
+        {
+          "doc_index": 1,
+          "nll": 1024.975781535497,
+          "tokens": 383
+        }
+      ],
+      "elapsed_s": 0.2562411179999984,
+      "logits_l2": 540.1732118461105,
+      "logits_relative_l2": 0.06817750981530485,
+      "ppl": 13.834838793790784,
+      "total_nll": 2012.4275102132924,
+      "total_tokens": 766,
+      "windows_sha256": "da51637d714421d4a4da7ea7613457701153ef4f1fa9ac4a62926efc39135216"
+    },
+    "aciq_clip_round": {
+      "doc_stats": [
+        {
+          "doc_index": 0,
+          "nll": 993.0371175191576,
+          "tokens": 383
+        },
+        {
+          "doc_index": 1,
+          "nll": 1036.8557181412616,
+          "tokens": 383
+        }
+      ],
+      "elapsed_s": 0.2577772490000001,
+      "logits_l2": 624.6214716381918,
+      "logits_relative_l2": 0.07883607624288305,
+      "ppl": 14.15390626435089,
+      "total_nll": 2029.8928356604192,
+      "total_tokens": 766,
+      "windows_sha256": "da51637d714421d4a4da7ea7613457701153ef4f1fa9ac4a62926efc39135216"
+    },
+    "aciq_round_only": {
+      "doc_stats": [
+        {
+          "doc_index": 0,
+          "nll": 969.0068130761938,
+          "tokens": 383
+        },
+        {
+          "doc_index": 1,
+          "nll": 1023.8795309728903,
+          "tokens": 383
+        }
+      ],
+      "elapsed_s": 0.25734390399999896,
+      "logits_l2": 160.01004175900425,
+      "logits_relative_l2": 0.02019553349431873,
+      "ppl": 13.486366689497542,
+      "total_nll": 1992.886344049084,
+      "total_tokens": 766,
+      "windows_sha256": "da51637d714421d4a4da7ea7613457701153ef4f1fa9ac4a62926efc39135216"
+    },
+    "fp32_reference": {
+      "doc_stats": [
+        {
+          "doc_index": 0,
+          "nll": 962.9031545188809,
+          "tokens": 383
+        },
+        {
+          "doc_index": 1,
+          "nll": 1015.0594790894675,
+          "tokens": 383
+        }
+      ],
+      "elapsed_s": 4.623451789000001,
+      "logits_l2": 0.0,
+      "logits_relative_l2": 0.0,
+      "ppl": 13.226159511372954,
+      "total_nll": 1977.9626336083484,
+      "total_tokens": 766,
+      "windows_sha256": "da51637d714421d4a4da7ea7613457701153ef4f1fa9ac4a62926efc39135216"
+    },
+    "group128_calibrated": {
+      "doc_stats": [
+        {
+          "doc_index": 0,
+          "nll": 1889.427735781297,
+          "tokens": 383
+        },
+        {
+          "doc_index": 1,
+          "nll": 2030.339690710418,
+          "tokens": 383
+        }
+      ],
+      "elapsed_s": 0.254041492999999,
+      "logits_l2": 2394.502916463156,
+      "logits_relative_l2": 0.3022201814340461,
+      "ppl": 166.86579253580308,
+      "total_nll": 3919.767426491715,
+      "total_tokens": 766,
+      "windows_sha256": "da51637d714421d4a4da7ea7613457701153ef4f1fa9ac4a62926efc39135216"
+    },
+    "group128_p100": {
+      "doc_stats": [
+        {
+          "doc_index": 0,
+          "nll": 1032.367935707296,
+          "tokens": 383
+        },
+        {
+          "doc_index": 1,
+          "nll": 1095.1793091062864,
+          "tokens": 383
+        }
+      ],
+      "elapsed_s": 0.25686142800000056,
+      "logits_l2": 901.1923616715836,
+      "logits_relative_l2": 0.11374323964226137,
+      "ppl": 16.078401038550563,
+      "total_nll": 2127.5472448135824,
+      "total_tokens": 766,
+      "windows_sha256": "da51637d714421d4a4da7ea7613457701153ef4f1fa9ac4a62926efc39135216"
+    }
+  },
+  "fp32_repeat_drift": 0.0,
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "gpu_function_seconds": 23.896605379,
+  "launcher_sha256": "393615abca9d0be1384dba1da26bc9c3c541bfc0cd2a48127ccf7cc96801509a",
+  "packages": {
+    "accelerate": "1.7.0",
+    "huggingface-hub": "0.36.0",
+    "numpy": "2.5.4",
+    "pyarrow": "19.0.1",
+    "safetensors": "0.8.0",
+    "torch": "2.15.0",
+    "transformers": "4.57.6",
+    "triton": "3.9.0"
+  },
+  "percentile": 0.99,
+  "pilot": true,
+  "protocol_sha256": "b2f384c07465e24fbe9812895c2086aa71ca6855bb171d6329d64026ec4952d7",
+  "run_id": "a3-ablation-20261207-233912",
+  "setup_seconds": 15.669371524999999,
+  "source_sha256": "1f99cb71ae585bd8c309543fe17c2776e7df6c17e80c3409339d61f73391e679",
+  "weight_errors": {
+    "aciq_clip_only": {
+      "fp32_install_residual": 2.4363652345800193e-17,
+      "mse_clip": 2.1845888060842691e-07,
+      "mse_cross": 0.0,
+      "mse_round": 0.0,
+      "mse_total": 2.1845888063279057e-07,
+      "weights": 1409286144
+    },
+    "aciq_clip_round": {
+      "fp32_install_residual": 2.524495703867471e-15,
+      "mse_clip": 2.1845888060842691e-07,
+      "mse_cross": 1.412373883314235e-24,
+      "mse_round": 3.771596813785122e-07,
+      "mse_total": 5.956185645114349e-07,
+      "weights": 1409286144
+    },
+    "aciq_round_only": {
+      "fp32_install_residual": 2.5017660198242003e-15,
+      "mse_clip": 0.0,
+      "mse_cross": 0.0,
+      "mse_round": 3.7716855663482444e-07,
+      "mse_total": 3.7716855913659046e-07,
+      "weights": 1409286144
+    },
+    "group128_calibrated": {
+      "fp32_install_residual": -1.8241382613887836e-14,
+      "mse_clip": 3.942201608673329e-06,
+      "mse_cross": 1.1596034821057428e-21,
+      "mse_round": 1.3482453005039287e-05,
+      "mse_total": 1.7424654595471233e-05,
+      "weights": 1409286144
+    },
+    "group128_p100": {
+      "fp32_install_residual": 2.5114252608754703e-16,
+      "mse_clip": 0.0,
+      "mse_cross": 0.0,
+      "mse_round": 1.9151959246979083e-05,
+      "mse_total": 1.9151959247230225e-05,
+      "weights": 1409286144
+    }
+  }
+}

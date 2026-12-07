@@ -1,0 +1,12 @@
+mode,activation_dtype,compute,status,windows,batch_size,repeats,median_seconds,mad_seconds,seconds_per_window,dense_control_seconds,max_linear_module,max_linear_relative_rms,linear_rms_limit,logits_relative_rms,logits_rms_limit,packed_projection_bytes
+fp32_reference,float32,dense,baseline,4,1,3,0.259659542,0.000288672,0.0649148855,,,,,,,
+float16_storage,float16,dense,baseline,4,1,3,0.136815016,8.97670000004e-05,0.034203754,,,,,,,
+bfloat16_storage,bfloat16,dense,baseline,4,1,3,0.136454696,0.000331401,0.034113674,,,,,,,
+minmax_int4,bfloat16,fused_decode_float_mma,rejected_logits,4,,0,,,,,model.layers.19.mlp.down_proj,0.000125525344629,0.007,1.03025567532,0.08,704644052
+minmax_int8,bfloat16,fused_decode_float_mma,passed,4,1,3,0.158039989,0.00252866,0.03950999725,0.134637209,model.layers.18.mlp.down_proj,0.000214973508264,0.007,0.00523818517104,0.08,1409287124
+aciq_laplace_int4,bfloat16,fused_decode_float_mma,passed,4,1,3,0.757946951,0.000274571999999,0.18948673775,0.133050915,model.layers.27.mlp.down_proj,0.000286258582491,0.007,0.00704390043393,0.08,704644052
+aciq_laplace_int8,bfloat16,fused_decode_float_mma,passed,4,1,3,0.156040343,0.000757229999998,0.03901008575,0.135010879,model.layers.27.mlp.down_proj,0.000275080092251,0.007,0.00485227862373,0.08,1409287124
+group128_asym_int4,bfloat16,fused_decode_float_mma,passed,4,1,3,2.07670972,0.001811544,0.51917743,0.137766698,model.layers.27.mlp.down_proj,0.000284963694867,0.007,0.00594281312078,0.08,759693312
+group128_asym_int8,bfloat16,fused_decode_float_mma,passed,4,1,3,1.777182555,0.000247750999996,0.44429563875,0.133369971,model.layers.24.mlp.down_proj,0.000270550401183,0.007,0.00533522712067,0.08,1464336384
+group128_quant_int4,bfloat16,fused_decode_float_mma,passed,4,1,3,2.078720435,0.00171538400001,0.51968010875,0.13805283,model.layers.27.mlp.down_proj,0.000358796125511,0.007,0.00574659788981,0.08,759693312
+group128_quant_int8,bfloat16,fused_decode_float_mma,passed,4,1,3,1.773851952,5.18150000062e-05,0.443462988,0.130221686,model.layers.13.self_attn.v_proj,0.000306119676679,0.007,0.00431260606274,0.08,1464336384
