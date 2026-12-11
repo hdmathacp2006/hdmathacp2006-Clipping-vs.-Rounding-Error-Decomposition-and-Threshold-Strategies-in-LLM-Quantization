@@ -29,6 +29,12 @@ class ThresholdRequest:
         """Return cached ``TensorStats`` or compute them via ``ops``."""
         return self.stats if self.stats is not None else ops.stats(self.values)
 
+    def abs_moments(self, ops: ArrayOps) -> tuple[float, float]:
+        """``(mean |x|, max |x|)`` from cached stats, else from one pass over ``|x|`` (no kurtosis)."""
+        if self.stats is not None:
+            return self.stats.mean_abs, self.stats.max_abs
+        return ops.abs_moments(self.values)
+
 
 class ClipStrategy(ABC):
     """Abstract base class defining the unified contract for quantization strategies."""

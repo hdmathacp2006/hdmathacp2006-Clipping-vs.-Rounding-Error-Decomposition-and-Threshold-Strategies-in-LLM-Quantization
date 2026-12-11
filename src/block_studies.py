@@ -1,228 +1,306 @@
-"""A3 sweeps on aligned, contiguous blocks from the pinned Qwen checkpoint."""
+"""Studies on the 21 contiguous Qwen blocks: rounding-error bounds, the main figure, the decision
+table on real tensors, the k-weighted threshold rule, signal correlation of each error source and
+asymmetric vs symmetric grids across group sizes.
 
+Every function takes ``blocks`` as returned by ``src.blocks.load_blocks``: ``(metadata, float64 values)``
+where ``values`` is ``metadata["rows"]`` whole rows of the tensor, row-major.
+"""
 from __future__ import annotations
 
-import hashlib
+import math
 from pathlib import Path
 
 import numpy as np
 
 from src.config import Config
-from src.io import read_json, save_table, sha256_file
 from src.quantize import quantize_groupwise_asym, quantize_groupwise_numpy, quantize_tensor
 from src.strategies import ThresholdRequest, build_all_strategies
 
-
-def load_blocks(config: Config) -> tuple[list[dict], np.ndarray]:
-    folder = config.path("block_fixture")
-    path = folder / "samples_bf16.npy"
-    metadata = read_json(folder / "parent.json")
-    model = config["model"]
-    design = config["block_study"]
-    records = metadata["tensors"]
-    names = [name for name in config.target_tensor_names() if int(name.split(".")[2]) in design["layers"]]
-    if (metadata["model"], metadata["revision"], metadata["seed"], metadata["width"]) != (
-        model["repo"], model["revision"], design["seed"], design["width"],
-    ) or metadata["samples_sha256"] != sha256_file(path) or [r["tensor"] for r in records] != names:
-        raise ValueError("Aligned fixture provenance does not match the configuration")
-    codes = np.load(path, allow_pickle=False)
-    rows = design["row_strata"] * design["rows_per_stratum"]
-    if codes.dtype != np.dtype("<u2") or codes.shape != (len(records), rows, design["width"]):
-        raise ValueError("Unexpected aligned fixture dtype or shape")
-    for record, sample in zip(records, codes, strict=True):
-        validate_locations(record, design["width"], rows)
-        if hashlib.sha256(sample.tobytes()).hexdigest() != record["sample_sha256"]:
-            raise ValueError(f"Block digest mismatch: {record['tensor']}")
-    return records, (codes.astype("<u4") << 16).view("<f4")
+U64 = 2.0**-53  # unit roundoff of IEEE float64
+U32 = 2.0**-24  # unit roundoff of IEEE float32
+GRANULARITY = {"tensor": "Per-tensor", "group": "Group128", "group_asym": "Group128Asym"}
 
 
-def validate_locations(record: dict, width: int, sample_rows: int) -> None:
-    rows, columns = record["shape"]
-    locations = record["locations"]
-    if len(locations) != sample_rows or len({item["row"] for item in locations}) != sample_rows:
-        raise ValueError(f"Wrong number of distinct source rows for {record['tensor']}")
-    for item in locations:
-        row, column = item["row"], item["column"]
-        if not (0 <= row < rows and 0 <= column <= columns - width and column % width == 0):
-            raise ValueError(f"Sample crosses a group or row boundary: {record['tensor']}")
-        if item["start_byte"] != record["tensor_first_byte"] + 2 * (row * columns + column):
-            raise ValueError(f"Incorrect sample byte offset: {record['tensor']}")
+def gamma(n: int, u: float = U64) -> float:
+    """Higham's gamma_n = n·u / (1 − n·u): bound on the relative error of an n-term float sum."""
+    return n * u / (1 - n * u)
 
 
-def threshold_sweep(samples: np.ndarray, design: tuple):
-    name, layer, case, bits_list, grid, group = design
-    power = float(np.mean(samples * samples, dtype=np.float64))
-    for bits in bits_list:
-        for percentile in grid:
-            threshold = float(np.quantile(np.abs(samples), percentile))
-            tensor = quantize_tensor(samples, bits, threshold)
-            symmetric, _ = quantize_groupwise_numpy(samples, bits, group, percentile=percentile)
-            asymmetric, _, _ = quantize_groupwise_asym(samples, bits, group, percentile=percentile)
-            for mode, result in (("tensor", tensor), ("group", symmetric), ("group_asym", asymmetric)):
-                errors = result.breakdown.to_row()
-                yield dict(tensor=name, layer=layer, case=case, bits=bits, granularity=mode,
-                           percentile=percentile, mean_threshold=result.threshold, **errors,
-                           mean_weight_square=power, normalized_mse=errors["mse_total"] / power if power else 0.0)
+def identity_bound(row: dict) -> float:
+    """Upper bound on |mse_total − (mse_clip + mse_round + mse_cross)| from float64 rounding alone.
+
+    Each of the four sums has n terms; forming e = a − b and e² adds at most 3 roundings per term,
+    and the final divisions and additions 5 more, so every computed MSE is within gamma_{n+10} of its
+    exact value. The exact values satisfy the identity, hence the residual is at most gamma_{n+10}
+    times the sum of the magnitudes; |mse_cross| <= 2·sqrt(mse_clip·mse_round) by Cauchy-Schwarz.
+    """
+    clip, rnd = float(row["mse_clip"]), float(row["mse_round"])
+    magnitude = float(row["mse_total"]) + clip + rnd + 2 * math.sqrt(clip * rnd)
+    return gamma(int(row["n"]) + 10) * magnitude
 
 
-def calibration_and_intervals(rows: list[dict], config: Config) -> tuple[list[dict], list[dict], list[dict]]:
-    measurements: dict[tuple, dict[float, dict]] = {}
-    for row in rows:
-        key = row["tensor"], row["layer"], row["case"], row["bits"], row["granularity"]
-        measurements.setdefault(key, {})[row["percentile"]] = row
-
-    curves: dict[tuple, dict[int, list[np.ndarray]]] = {}
-    minima = []
-    for (tensor, layer, case, bits, granularity), points in measurements.items():
-        grid = sorted(points)
-        losses = np.array([points[p]["normalized_mse"] for p in grid])
-        best = int(np.argmin(losses))
-        minima.append(dict(tensor=tensor, layer=layer, case=case, bits=bits, granularity=granularity,
-                           percentile=grid[best], normalized_mse=losses[best], hits_p100=grid[best] == 1.0))
-        curves.setdefault((case, bits, granularity), {}).setdefault(layer, []).append(losses)
-
-    calibration = set(config["block_study"]["calibration_layers"])
-    analysis = config["analysis"]
-    rng = np.random.default_rng(analysis["bootstrap_seed"])
-    summaries, intervals = [], []
-    for (case, bits, granularity), groups in sorted(curves.items()):
-        grid = np.asarray(sorted({r["percentile"] for r in rows if r["case"] == case and r["bits"] == bits}))
-        cal = [np.mean(group, axis=0) for layer, group in groups.items() if layer in calibration]
-        held = [np.mean(group, axis=0) for layer, group in groups.items() if layer not in calibration]
-        if not cal or not held:
-            raise ValueError("Aligned study needs both calibration and held-out layers")
-        index = int(np.argmin(np.mean(cal, axis=0)))
-        held = np.asarray(held)
-        held_mean = held.mean(axis=0)
-        summaries.append(dict(case=case, bits=bits, granularity=granularity, calibration_layers=len(cal),
-                              heldout_layers=len(held), percentile=grid[index],
-                              heldout_normalized_mse=held_mean[index], p100_normalized_mse=held_mean[-1],
-                              improvement_vs_p100=1 - held_mean[index] / held_mean[-1] if held_mean[-1] else 0.0))
-        draw = rng.integers(0, len(held), size=(analysis["bootstrap_samples"], len(held)))
-        best = grid[held[draw].mean(axis=1).argmin(axis=1)]
-        alpha = (1 - analysis["confidence"]) / 2
-        low, high = np.quantile(best, [alpha, 1 - alpha], method="nearest")
-        intervals.append(dict(case=case, bits=bits, granularity=granularity, layers=len(held),
-                              candidates=len(grid), confidence=analysis["confidence"],
-                              draws=len(best), heldout_best=grid[held_mean.argmin()],
-                              ci_low=low, ci_high=high, p100_frequency=float(np.mean(best == 1.0))))
-    return minima, summaries, intervals
+def identity_bounds(sources: dict[str, list[dict]]):
+    """Residual of the SSE identity next to its float64 bound for every sweep row."""
+    for source, rows in sources.items():
+        for row in rows:
+            bound = identity_bound(row)
+            residual = float(row["identity_residual"])
+            yield dict(source=source, case=row.get("case", row.get("tensor", "")), bits=int(row["bits"]),
+                       granularity=row["granularity"], percentile=float(row["percentile"]), n=int(row["n"]),
+                       identity_residual=residual, bound=bound, residual_over_bound=residual / bound if bound else 0.0)
 
 
-def model_block_statistics(name: str, weights: np.ndarray, config: Config):
-    quant = config["quantization"]
-    values = weights.astype(np.float64).ravel()
-    groups = values.reshape(-1, quant["group_size"])
-    std = values.std()
-    scaled = np.abs(values) / std if std else np.zeros_like(values)
-    centered = (values - values.mean()) / std if std else np.zeros_like(values)
-    group_span = groups.max(axis=1) - groups.min(axis=1)
-    midpoint = 0.5 * (groups.max(axis=1) + groups.min(axis=1))
-    skew = np.divide(np.abs(midpoint), group_span, out=np.zeros_like(midpoint), where=group_span > 0)
-    for bits in quant["bits"]:
-        for method in build_all_strategies(quant).values():
-            measured = method.quantize(ThresholdRequest(values, bits))
-            yield dict(tensor=name, bits=bits, method=method.name, max_over_std=scaled.max(),
-                       excess_kurtosis=np.mean(centered**4) - 3 if std else 0.0,
-                       p_above_4s=np.mean(scaled > 4), p_above_8s=np.mean(scaled > 8),
-                       group_hit_above_4s=np.mean((scaled > 4).reshape(groups.shape).any(axis=1)),
-                       group_hit_above_8s=np.mean((scaled > 8).reshape(groups.shape).any(axis=1)),
-                       group_midpoint_over_span=np.mean(skew), zero_restored_fraction=np.mean(measured.restored == 0),
-                       mse_total=measured.breakdown.mse_total)
+def fp32_dequant_bounds(config: Config, blocks):
+    """Model path restores ŵ in float32; MSE is measured on the float64 ŵ. Check |ŵ32 − ŵ64| <= 2u32·|ŵ64|.
+
+    float32 restore = (code − z) · fl32(scale): the integer code is exact in float32, casting the scale
+    and the product each round once, so the relative error is at most (1 + u)² − 1 = 2u + u².
+    """
+    group = config["quantization"]["group_size"]
+    factor = 2 * U32 + U32**2
+    for meta, values in blocks:
+        for bits in config["quantization"]["bits"]:
+            minmax = quantize_tensor(values, bits, float(np.max(np.abs(values))))
+            sym, sym_scales = quantize_groupwise_numpy(values, bits, group)
+            asym, asym_scales, zps = quantize_groupwise_asym(values, bits, group)
+            restored32 = {
+                "tensor": minmax.codes.astype(np.float32) * np.float32(minmax.scale),
+                "group": (sym.codes.astype(np.float32).reshape(-1, group)
+                          * sym_scales.astype(np.float32)[:, None]).ravel(),
+                "group_asym": ((asym.codes.astype(np.float32).reshape(-1, group) - zps.astype(np.float32)[:, None])
+                               * asym_scales.astype(np.float32)[:, None]).ravel(),
+            }
+            for granularity, result in (("tensor", minmax), ("group", sym), ("group_asym", asym)):
+                r64 = np.asarray(result.restored, dtype=np.float64).ravel()
+                r32 = restored32[granularity].astype(np.float64)
+                diff = np.abs(r32 - r64)
+                bound = factor * np.abs(r64)
+                mse64 = float(np.mean((values - r64) ** 2))
+                mse32 = float(np.mean((values - r32) ** 2))
+                yield dict(tensor=meta["tensor"], bits=bits, granularity=granularity, n=values.size,
+                           max_abs_diff=float(diff.max()), max_diff_over_bound=float(np.max(diff / np.where(bound > 0, bound, 1))),
+                           violations=int(np.count_nonzero(diff > bound)), mse_fp64=mse64, mse_fp32=mse32,
+                           mse_relative_change=abs(mse32 - mse64) / mse64)
 
 
-def group_tradeoff(name: str, weights: np.ndarray, groups: list[int]):
-    power = float(np.mean(weights.astype(np.float64) ** 2))
-    for group in groups:
-        if weights.shape[-1] % group:
-            raise ValueError("Group size would cross a sampled row boundary")
-        for asym in (False, True):
-            if asym:
-                measured, scales, points = quantize_groupwise_asym(weights, 4, group)
-                point_bytes = points.nbytes
-            else:
-                measured, scales = quantize_groupwise_numpy(weights, 4, group)
-                point_bytes = 0
-            payload = (weights.size + 1) // 2 + 4 * scales.size + point_bytes
-            yield dict(tensor=name, method="group128_asym" if asym else "group128_quant",
-                       bits=4, group_size=group, weights=weights.size, payload_bytes=payload,
-                       bits_per_weight=8 * payload / weights.size,
-                       normalized_mse=measured.breakdown.mse_total / power if power else 0,
-                       **measured.breakdown.to_row())
+def sigmas(blocks) -> dict[str, float]:
+    return {meta["tensor"]: float(values.std()) for meta, values in blocks}
 
 
-def weight_profile(rows: list[dict], group_size: int) -> list[dict]:
-    samples = [r for r in rows if r["method"] == "minmax" and r["bits"] == 4]
-    ranges = ((0, 4), (4, 8), (8, 32), (32, float("inf")))
-    result = []
-    for lower, upper in ranges:
-        for crowded in (False, True):
-            matches = [r for r in samples if lower <= r["max_over_std"] < upper and
-                       (r["p_above_4s"] * group_size >= 1) == crowded]
-            result.append(dict(max_sigma_low=lower, max_sigma_high=upper, p4_times_group_ge_one=crowded,
-                               tensors=len(matches), total_tensors=len(samples),
-                               tensor_fraction=len(matches) / len(samples)))
-    return result
+def curve_bands(curves, sigma: dict[str, float]):
+    """Across the 21 tensors: P10/P50/P90 of each MSE normalised by the block variance σ²."""
+    keys = sorted({(r["bits"], r["granularity"], r["percentile"]) for r in curves})
+    for bits, granularity, percentile in keys:
+        rows = [r for r in curves if (r["bits"], r["granularity"], r["percentile"]) == (bits, granularity, percentile)]
+        out = dict(bits=bits, granularity=granularity, percentile=percentile, tensors=len(rows))
+        for metric in ("mse_clip", "mse_round", "mse_total"):
+            ratio = np.array([r[metric] / sigma[r["tensor"]] ** 2 for r in rows])
+            out.update({f"{metric}_p10": float(np.quantile(ratio, 0.1)), f"{metric}_p50": float(np.median(ratio)),
+                        f"{metric}_p90": float(np.quantile(ratio, 0.9))})
+        yield out
 
 
-def plot_block_curves(folder: Path, rows: list[dict], config: Config) -> None:
+def plot_bands(path: Path, bands, minima) -> None:
+    """Main figure: median MSE/σ² of each source across 21 real tensors with a P10–P90 band."""
     from matplotlib import pyplot as plt
 
-    calibration = set(config["block_study"]["calibration_layers"])
-    figure, axes = plt.subplots(3, 2, figsize=(10, 10), squeeze=False)
-    for line, mode in enumerate(("tensor", "group", "group_asym")):
-        for column, bits in enumerate((4, 8)):
-            axis = axes[line, column]
-            selected = [r for r in rows if r["layer"] not in calibration and
-                        (r["case"], r["bits"], r["granularity"]) == ("clean", bits, mode)]
-            grid = sorted({r["percentile"] for r in selected})
-            best_point = None
-            for field, label in (("mse_clip", "Clip"), ("mse_round", "Round"), ("mse_total", "Total")):
-                points = np.array([np.mean([r[field] / r["mean_weight_square"] for r in selected
-                                           if r["percentile"] == p]) for p in grid])
-                zeros = points == 0
-                tail = 1.0 - np.asarray(grid)
-                series, = axis.plot(tail, np.where(zeros, np.nan, points), ".-", label=label)
-                if field == "mse_total":
-                    best_point = (tail[points.argmin()], points.min())
-                for x in tail[zeros]:
-                    axis.plot(x, 0.03, "v", color=series.get_color(), transform=axis.get_xaxis_transform(), clip_on=False)
-            if best_point and best_point[1] > 0:
-                axis.scatter(*best_point, color="black", marker="*", zorder=4)
-            axis.set(xscale="symlog", yscale="log", title=f"{mode} · INT{bits}",
-                     xlabel="Tail probability (0 = P100)", ylabel="Normalized MSE")
-            axis.legend(fontsize=8)
-    figure.suptitle("Held-out Qwen weight blocks · triangles at the axis denote exact zero")
-    figure.tight_layout()
-    figure.savefig(folder / "block_threshold_curves.png", dpi=160)
-    plt.close(figure)
+    bits_values = sorted({r["bits"] for r in bands})
+    fig, axes = plt.subplots(3, len(bits_values), figsize=(5.2 * len(bits_values), 11), squeeze=False)
+    for column, bits in enumerate(bits_values):
+        for axis, granularity in zip(axes[:, column], GRANULARITY):
+            rows = sorted((r for r in bands if (r["bits"], r["granularity"]) == (bits, granularity)),
+                          key=lambda r: r["percentile"])
+            xs = [100 * (1 - r["percentile"]) for r in rows]
+            for metric, label in (("mse_clip", "Clipping"), ("mse_round", "Rounding"), ("mse_total", "Total")):
+                line, = axis.plot(xs, [r[f"{metric}_p50"] for r in rows], ".-", label=f"{label} (median)")
+                axis.fill_between(xs, [r[f"{metric}_p10"] for r in rows], [r[f"{metric}_p90"] for r in rows],
+                                  color=line.get_color(), alpha=0.18, linewidth=0)
+            best = [r["percentile"] for r in minima if (r["bits"], r["granularity"]) == (bits, granularity)]
+            p_star = float(np.median(best))
+            axis.axvline(100 * (1 - p_star), color="black", linestyle=":",
+                         label=f"median p* = P{100 * p_star:g}")
+            axis.set_xscale("symlog", linthresh=0.001)
+            axis.set_yscale("log", nonpositive="mask")
+            axis.invert_xaxis()
+            axis.set(xlabel="100·(1 − p), percent of |w| above the threshold (symlog)",
+                     ylabel="MSE / σ² (log), band = P10–P90 of 21 tensors",
+                     title=f"INT{bits} | {GRANULARITY[granularity]}")
+            axis.legend(fontsize=7)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
 
 
-def run_block_study(config: Config) -> list[dict]:
-    records, blocks = load_blocks(config)
-    quant = config["quantization"]
-    settings = config["a3"]
-    grid = sorted(set(quant["percentiles"] + settings["refinement_percentiles"]))
-    curves, stats, group_values = [], [], []
-    for record, weights in zip(records, blocks, strict=True):
-        name = record["tensor"]
-        layer = int(name.split(".")[2])
-        stress = weights.copy()
-        stress[np.mean(stress**2, axis=1).argmax()] *= config["fixture_study"]["outlier_multiplier"]
-        for case, values in (("clean", weights), ("one_block_x10", stress)):
-            curves.extend(threshold_sweep(values.astype(np.float64),
-                (name, layer, case, quant["bits"], grid, quant["group_size"])))
-        stats.extend(model_block_statistics(name, weights, config))
-        group_values.extend(group_tradeoff(name, weights, settings["group_sizes"]))
+def table_choice(amplitude: float, pg4: float) -> str:
+    """Row of the report's decision table (§6.1) a tensor falls in, read from two measured traits."""
+    if amplitude >= 8:
+        return "group128_asym"  # row "8σ outliers": Group128Asym, then Group128
+    if pg4 <= 0.5:
+        return "group128_quant"  # row "4σ, pG <= 0.5"
+    if pg4 >= 2:
+        return "aciq_laplace"  # row "4σ, pG >= 2"
+    return "uncertain"  # row "4σ, pG = 1": not separable
 
-    minima, calibration, intervals = calibration_and_intervals(curves, config)
-    folder = config.path("results") / "a3"
-    for filename, rows in (
-        ("block_percentile_sweep", curves), ("block_threshold_minima", minima),
-        ("block_calibration", calibration), ("block_threshold_ci", intervals),
-        ("block_tensor_statistics", stats), ("block_group_tradeoff", group_values),
-        ("block_weight_profile", weight_profile(stats, quant["group_size"])),
-    ):
-        save_table(folder / f"{filename}.csv", rows)
-    plot_block_curves(folder, curves, config)
-    return calibration
+
+def decision_on_blocks(config: Config, blocks, traits):
+    """Apply the decision table to each real block and compare with the measured MSE winner (INT4)."""
+    bits = config["a3"]["decision_bits"]
+    strategies = build_all_strategies(config["quantization"])
+    trait = {r["tensor"]: r for r in traits}
+    for meta, values in blocks:
+        mse = {name: s.quantize(ThresholdRequest(values, bits)).breakdown.mse_total for name, s in strategies.items()}
+        ranked = sorted(mse, key=mse.get)
+        t = trait[meta["tensor"]]
+        chosen = table_choice(t["block_max_abs_over_sigma"], t["pG_ge_4sigma"])
+        yield dict(tensor=meta["tensor"], projection=meta["projection"], bits=bits,
+                   max_abs_over_sigma=t["block_max_abs_over_sigma"], pG_ge_4sigma=t["pG_ge_4sigma"],
+                   table_choice=chosen, measured_winner=ranked[0], runner_up=ranked[1],
+                   match=chosen == ranked[0], choice_rank=ranked.index(chosen) + 1 if chosen in mse else "",
+                   **{f"mse_{name}": value for name, value in mse.items()})
+
+
+def k_rule(config: Config, curves, contrasts):
+    """Pick p minimising k·mse_clip + mse_round + mse_cross per tensor, with k measured on the model.
+
+    k = k_clip/k_round comes from ``source_contrasts.csv`` (GPU, paired CI) for the same grid; the rule
+    is evaluated at the point estimate and both CI ends. k = 1 reproduces the plain MSE minimum.
+    """
+    rule = config["a3"]["k_rule"]
+    measured = {r["contrast"]: r for r in contrasts}
+    for label, granularity in rule["sources"].items():
+        for bits in config["quantization"]["bits"]:
+            ratio = measured.get(f"{label} INT{bits}: k_clip/k_round")
+            if ratio is None:
+                continue
+            extra = measured[f"{label} INT{bits}: dnll(full) - dnll(clip) - dnll(round)"]
+            ks = {"mse_min": 1.0, "k_low": float(ratio["low"]), "k_point": float(ratio["point"]),
+                  "k_high": float(ratio["high"])}
+            rows = [r for r in curves if (r["bits"], r["granularity"]) == (bits, granularity)]
+            for which, k in ks.items():
+                best = {}
+                for r in rows:
+                    score = k * r["mse_clip"] + r["mse_round"] + r["mse_cross"]
+                    if r["tensor"] not in best or score < best[r["tensor"]][0]:
+                        best[r["tensor"]] = (score, r["percentile"])
+                p = np.array([v[1] for v in best.values()])
+                yield dict(source=label, granularity=granularity, bits=bits, k_choice=which, k=k,
+                           tensors=p.size, median_p=float(np.median(p)), min_p=float(p.min()), max_p=float(p.max()),
+                           share_p100=float(np.mean(p == 1.0)),
+                           superadditive_dnll=float(extra["point"]))
+
+
+def signal_correlation(config: Config, blocks):
+    """Does each error source move layer outputs along the signal W·x, and do the two sources interact?
+
+    With probe inputs x ~ N(0, I): y = W·x, y_c = E_c·x, y_r = E_r·x. corr(y_c, y) > 0 means the
+    clipping error systematically shrinks the output toward zero; a source with signal-independent
+    error gives corr ≈ 0. R = Σ(y_c + y_r)² / (Σy_c² + Σy_r²) is the interaction of the two sources in
+    one linear layer (R = 1: additive); its expectation is 1 + 2Σe_c·e_r / (Σe_c² + Σe_r²).
+    """
+    settings = config["a3"]["signal_probes"]
+    group = config["quantization"]["group_size"]
+    aciq = build_all_strategies(config["quantization"])["aciq_laplace"]
+    rng = np.random.default_rng(settings["seed"])
+    for meta, values in blocks:
+        rows = meta["rows"]
+        weights = values.reshape(rows, -1)
+        probes = rng.standard_normal((weights.shape[1], settings["count"]))
+        signal = weights @ probes
+        for bits in config["quantization"]["bits"]:
+            variants = {
+                "aciq_laplace": _sources_tensor(values, bits, aciq.select(ThresholdRequest(values, bits))),
+                "group128_p9975": _sources_group(values, bits, group, settings["group_percentile"]),
+            }
+            for method, (e_clip, e_round, clipped) in variants.items():
+                y_c = e_clip.reshape(rows, -1) @ probes
+                y_r = e_round.reshape(rows, -1) @ probes
+                energy = float(np.sum(y_c**2) + np.sum(y_r**2))
+                yield dict(tensor=meta["tensor"], bits=bits, method=method, clip_fraction=float(np.mean(clipped)),
+                           mse_clip=float(np.mean(e_clip**2)), mse_round=float(np.mean(e_round**2)),
+                           corr_output_clip=_corr(y_c, signal), corr_output_round=_corr(y_r, signal),
+                           corr_weight_clip=_corr(e_clip, values), corr_weight_round=_corr(e_round, values),
+                           elementwise_cross=float(np.sum(e_clip * e_round)),
+                           interaction_ratio=float(np.sum((y_c + y_r) ** 2)) / energy if energy else 1.0)
+
+
+def _corr(a: np.ndarray, b: np.ndarray) -> float:
+    a, b = a.ravel(), b.ravel()
+    if a.std() == 0 or b.std() == 0:
+        return 0.0
+    return float(np.corrcoef(a, b)[0, 1])
+
+
+def _sources_tensor(values, bits, threshold):
+    result = quantize_tensor(values, bits, threshold)
+    clipped = np.clip(values, -threshold, threshold)
+    return values - clipped, clipped - result.restored, np.abs(values) > threshold
+
+
+def _sources_group(values, bits, group, percentile):
+    result, scales = quantize_groupwise_numpy(values, bits, group, percentile=percentile)
+    bound = np.repeat(scales * ((1 << (bits - 1)) - 1), group)[: values.size]
+    clipped = np.clip(values, -bound, bound)
+    return values - clipped, clipped - result.restored, np.abs(values) > bound
+
+
+def signal_summary(rows):
+    keys = sorted({(r["method"], r["bits"]) for r in rows})
+    for method, bits in keys:
+        subset = [r for r in rows if (r["method"], r["bits"]) == (method, bits)]
+        out = dict(method=method, bits=bits, tensors=len(subset))
+        for metric in ("clip_fraction", "corr_output_clip", "corr_output_round", "corr_weight_clip",
+                       "corr_weight_round", "interaction_ratio"):
+            values = np.array([r[metric] for r in subset])
+            out.update({f"{metric}_median": float(np.median(values)), f"{metric}_min": float(values.min()),
+                        f"{metric}_max": float(values.max())})
+        yield out
+
+
+def group_size_grids(config: Config, blocks, sigma):
+    """Symmetric vs asymmetric Group-G on real contiguous groups: MSE, ratio and storage bits per weight."""
+    for meta, values in blocks:
+        for bits in config["quantization"]["bits"]:
+            for g in config["a3"]["group_sizes"]:
+                sym = quantize_groupwise_numpy(values, bits, g)[0].breakdown.mse_total
+                asym = quantize_groupwise_asym(values, bits, g)[0].breakdown.mse_total
+                yield dict(tensor=meta["tensor"], projection=meta["projection"], bits=bits, group_size=g,
+                           mse_sym=sym, mse_asym=asym, asym_over_sym=asym / sym,
+                           sym_bits_per_weight=bits + 32 / g, asym_bits_per_weight=bits + 40 / g,
+                           sym_mse_over_var=sym / sigma[meta["tensor"]] ** 2,
+                           asym_mse_over_var=asym / sigma[meta["tensor"]] ** 2)
+
+
+def group_grid_summary(rows):
+    keys = sorted({(r["bits"], r["group_size"]) for r in rows})
+    for bits, g in keys:
+        subset = [r for r in rows if (r["bits"], r["group_size"]) == (bits, g)]
+        ratio = np.array([r["asym_over_sym"] for r in subset])
+        yield dict(bits=bits, group_size=g, tensors=len(subset), sym_bits_per_weight=subset[0]["sym_bits_per_weight"],
+                   asym_bits_per_weight=subset[0]["asym_bits_per_weight"],
+                   median_sym_mse_over_var=float(np.median([r["sym_mse_over_var"] for r in subset])),
+                   median_asym_mse_over_var=float(np.median([r["asym_mse_over_var"] for r in subset])),
+                   median_asym_over_sym=float(np.median(ratio)), min_asym_over_sym=float(ratio.min()),
+                   max_asym_over_sym=float(ratio.max()), asym_better_share=float(np.mean(ratio < 1)))
+
+
+def plot_group_grids(path: Path, summary) -> None:
+    """Storage–error trade-off of both grids on real groups (median over 21 tensors)."""
+    from matplotlib import pyplot as plt
+
+    bits_values = sorted({r["bits"] for r in summary})
+    fig, axes = plt.subplots(1, len(bits_values), figsize=(5.2 * len(bits_values), 4), squeeze=False)
+    for axis, bits in zip(axes[0], bits_values):
+        rows = sorted((r for r in summary if r["bits"] == bits), key=lambda r: r["group_size"])
+        for grid, label in (("sym", "Group-G symmetric"), ("asym", "Group-G asymmetric")):
+            xs = [r[f"{grid}_bits_per_weight"] for r in rows]
+            ys = [r[f"median_{grid}_mse_over_var"] for r in rows]
+            axis.plot(xs, ys, "o-", label=label)
+            for x, y, r in zip(xs, ys, rows):
+                axis.annotate(f'G={r["group_size"]}', (x, y), fontsize=7, textcoords="offset points", xytext=(3, 3))
+        axis.set_yscale("log")
+        axis.set(xlabel="Stored bits per weight (FP32 scale, + uint8 zero-point)", ylabel="Median MSE / σ²",
+                 title=f"INT{bits}, 21 contiguous blocks")
+        axis.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)

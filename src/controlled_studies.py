@@ -6,9 +6,9 @@ import math
 import numpy as np
 
 from src.config import Config
-from src.experiments import interval
+from src.uncertainty import interval
 from src.io import save_table
-from src.quantize import quantize_groupwise_asym, quantize_groupwise_numpy, quantize_tensor
+from src.quantize import quantize_groupwise_asym, quantize_groupwise_numpy
 from src.strategies import ThresholdRequest, build_all_strategies
 
 
@@ -119,20 +119,22 @@ def format_study(values: np.ndarray) -> list[dict]:
 
 
 def plot_reversal(folder, summaries):
-    """Plot the empirical decision boundary separately for each amplitude."""
+    """Plot Δ MSE with its paired-bootstrap CI per amplitude; each panel keeps its own y-axis."""
     from matplotlib import pyplot as plt
 
     severities = sorted({row["severity"] for row in summaries})
-    figure, axes = plt.subplots(1, len(severities), sharey=False, figsize=(5 * len(severities), 4), squeeze=False)
+    figure, axes = plt.subplots(1, len(severities), figsize=(5 * len(severities), 4), squeeze=False)
     for axis, severity in zip(axes[0], severities):
         for size in sorted({row["group_size"] for row in summaries}):
             rows = [r for r in summaries if (r["severity"], r["group_size"], r["method"]) == (severity, size, "group128_quant")]
-            center = np.array([r["delta_vs_aciq"] for r in rows])
-            bounds = np.array([[r["ci_low"], r["ci_high"]] for r in rows]).T
-            axis.errorbar([r["p_times_group"] for r in rows], center,
-                          yerr=np.maximum(0, np.abs(bounds - center)), fmt="o-", capsize=2, label=f"G={size}")
+            delta = np.array([r["delta_vs_aciq"] for r in rows])
+            errors = [delta - [r["ci_low"] for r in rows], [r["ci_high"] for r in rows] - delta]
+            axis.errorbar([r["p_times_group"] for r in rows], delta, yerr=errors, fmt="o-", capsize=3, label=f"G={size}")
         axis.axhline(0, color="black", linewidth=0.7)
-        axis.set(title=f"Outlier amplitude {severity}σ", xlabel="pG", ylabel="MSE(Group) − MSE(ACIQ)")
+        axis.set_xscale("symlog", linthresh=0.1)
+        # pG >= 0: drop the empty negative symlog half and leave room for the largest pG.
+        axis.set_xlim(0, 1.6 * max(r["p_times_group"] for r in summaries))
+        axis.set(title=f"Outlier amplitude {severity}σ (95% CI)", xlabel="pG (symlog)", ylabel="MSE(Group) − MSE(ACIQ)")
         axis.legend()
     figure.tight_layout()
     figure.savefig(folder / "outlier_reversal.png", dpi=160)

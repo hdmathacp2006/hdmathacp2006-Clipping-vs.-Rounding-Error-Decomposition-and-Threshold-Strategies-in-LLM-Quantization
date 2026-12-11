@@ -1,4 +1,22 @@
+# CPU environment for scripts/run_all.py and pytest. Every package is pinned, dependencies included
+# (closure of the four direct requirements, read from the venv used for the submitted results).
+# Direct requirements
 numpy==2.5.4
 matplotlib==3.9.2
 pytest==9.1.1
 PyYAML==6.0.2
+# Transitive dependencies
+contourpy==1.4.0
+cycler==0.12.1
+fonttools==4.69.1
+kiwisolver==1.5.1
+packaging==26.4
+pillow==13.0.0
+# 3.3.x emits PyparsingDeprecationWarning through matplotlib 3.9 mathtext
+pyparsing==3.2.3
+python-dateutil==4.0.0
+tzdata==2026.6
+iniconfig==2.3.1
+pluggy==1.7.0
+Pygments==2.21.0
+colorama==0.4.6; sys_platform == "win32"

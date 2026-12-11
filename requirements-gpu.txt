@@ -1,6 +1,8 @@
+# torch, transformers, safetensors: exact versions recorded in the GPU snapshots (matrix.json "packages").
+# accelerate, huggingface-hub, pyarrow: not recorded at run time; pinned inside the ranges previously used.
 torch==2.15.0
 transformers==4.57.6
-accelerate==1.7.0
 safetensors==0.8.0
+accelerate==1.10.1
 huggingface-hub==0.36.0
 pyarrow==19.0.1

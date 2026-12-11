@@ -45,8 +45,8 @@ class AciqLaplace(ClipStrategy):
 
     def select(self, request: ThresholdRequest) -> float:
         """Return analytical Laplace clipping threshold ``min(u* * b, max |x|)``."""
-        stats = request.resolved_stats(ops_for(request.values))
-        return min(self.optimal_alpha_ratio(request.bits) * stats.mean_abs, stats.max_abs)
+        mean_abs, max_abs = request.abs_moments(ops_for(request.values))
+        return min(self.optimal_alpha_ratio(request.bits) * mean_abs, max_abs)
 
     def __repr__(self) -> str:
         """Return an unambiguous representation including bisection steps."""

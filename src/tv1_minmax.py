@@ -18,4 +18,4 @@ class MinMax(ClipStrategy):
 
     def select(self, request: ThresholdRequest) -> float:
         """Return ``max |x|`` so that ``mse_clip == 0``."""
-        return float(request.resolved_stats(ops_for(request.values)).max_abs)
+        return float(request.abs_moments(ops_for(request.values))[1])

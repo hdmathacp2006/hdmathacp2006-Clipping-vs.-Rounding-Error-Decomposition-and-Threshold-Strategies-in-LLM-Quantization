@@ -37,11 +37,12 @@ def test_end_to_end_small_config(tmp_path):
 
     import yaml
     from src.config import Config
-    from src.experiments import run_a3
+    from src.sweep import run_a3
 
     root = Path(__file__).resolve().parents[1]
     design = yaml.safe_load((root/"config.yaml").read_text(encoding="utf-8"))
     design["a3"].update(regime_size=64, outlier_fractions=[.05], outlier_severities=[8])
+    design["a3"].pop("trait_snapshot")  # snapshots are not copied into tmp_path
     design["analysis"]["bootstrap_samples"] = 32
     design["fixture_study"]["bins"] = 16
     shutil.copytree(root/"data"/"tv3", tmp_path/"data"/"tv3")

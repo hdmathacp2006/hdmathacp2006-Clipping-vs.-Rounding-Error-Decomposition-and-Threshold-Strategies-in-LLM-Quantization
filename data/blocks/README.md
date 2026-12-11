@@ -1,7 +1,14 @@
-# Aligned BF16 checkpoint sample
+# Khối trọng số liền kề (data/blocks)
 
-The fixture contains all seven linear projection types in each of the 28 layers of the pinned Qwen3-1.7B-Base checkpoint. Each tensor contributes 16 rows sampled in four strata and one contiguous block of 512 weights per row. The column offset is aligned to 512, so all group sizes in the A3 sweep preserve the original row and group boundaries.
+**Nguồn.** [Qwen3-1.7B-Base @ ea980cb](https://huggingface.co/Qwen/Qwen3-1.7B-Base/tree/ea980cb0a6c2ae4b936e82123acc929f1cec04c1), tệp `model.safetensors`, giấy phép Apache-2.0 (bản sao ở [LICENSE](LICENSE)). SHA-256 của checkpoint: `6df85b39330e5a425ee36253d0f894e4387e4f0a15b9c53cb467d668e6b3a841`.
 
-`samples_bf16.npy` stores the original little-endian BF16 bit patterns in a uint16 array. `parent.json` records the revision, seed, source shape, row and column, byte offset, per-tensor digest, header digest, and array digest. `scripts/prepare_block_fixture.py` rebuilds the sample with HTTP range requests. The CPU replay reads the checked-in sample directly.
+**Nội dung.** 21 khối: lớp 0, 13, 27 × 7 phép chiếu (q, k, v, o, gate, up, down), tổng 1.769.472 trọng số.
+- Mỗi khối gồm 32 hàng nguyên, liên tiếp, lấy quanh hàng chứa max abs(w) của tensor. Vì vậy khối giữ trọng số lớn nhất của tensor, và mọi nhóm 128 là 128 trọng số kề nhau thật.
+- Lưu dạng bit BF16 gốc (uint16, thứ tự hàng), nối liền các khối, nên không mất mát.
+- `parent.json` ghi cho từng khối: hàng đầu, kích thước, offset trong `blocks_bf16.npy`, σ, mean abs, max abs của **cả tensor**, và SHA-256 byte gốc của tensor.
 
-The checkpoint is distributed under [Apache 2.0](../tv3/LICENSE). [Pinned model](https://huggingface.co/Qwen/Qwen3-1.7B-Base/tree/ea980cb0a6c2ae4b936e82123acc929f1cec04c1).
+**Cách trích lại.** Tải checkpoint bằng `python scripts/download_assets.py`, rồi chạy `python scripts/extract_blocks.py`. Mã đọc trực tiếp header safetensors, không cần PyTorch.
+
+**Kiểm toàn vẹn.** `src/blocks.py` so SHA-256 của `blocks_bf16.npy` với `parent.json` và so revision với `config.yaml` mỗi lần đọc.
+
+**Giới hạn.** Khối thiên về đuôi, vì luôn chứa hàng có max abs(w). Ngưỡng per-tensor trên khối được tính từ phân vị của chính khối, không phải của cả tensor.

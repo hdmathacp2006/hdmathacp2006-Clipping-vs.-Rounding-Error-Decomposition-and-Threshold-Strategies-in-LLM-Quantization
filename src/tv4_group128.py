@@ -15,6 +15,9 @@ class Group128Quant(ClipStrategy):
     Assigns an independent symmetric scale ``max|x_g| / qmax`` to every contiguous
     block of ``group_size`` elements, eliminating clipping error (``mse_clip == 0``)
     and limiting the influence of a large weight to its own group.
+
+    Cost: O(N) time for the max branch; ``percentile < 1`` calls ``np.quantile`` per group,
+    which uses selection (introselect), O(G) on average per group, so O(N) on average overall. Groups are contiguous in row-major flatten order.
     """
 
     name: str = "group128_quant"
@@ -28,7 +31,10 @@ class Group128Quant(ClipStrategy):
         self.group_size = int(group_size)
 
     def select(self, request: ThresholdRequest) -> float:
-        """Return the mean group clipping threshold across blocks of size ``group_size``."""
+        """Return the MEAN of the per-group thresholds c_g, for reporting only.
+
+        Quantization never uses this value: ``quantize`` applies each group's own c_g.
+        """
         return ops_for(request.values).group_max_abs_mean(request.values, self.group_size)
 
     def quantize(self, request: ThresholdRequest) -> QuantResult:

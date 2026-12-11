@@ -69,7 +69,50 @@ def test_pair_rejects_different_document_counts_with_same_total():
         paired_row((run, "fp32_reference"), (run, "wrong"), {})
 
 
-@pytest.mark.parametrize("filename", ("README.md", "PROJECT_HANDOFF.md", "report/bao_cao.md", "report/bao_ve_tv3.md", "report/lambda.md", "results/bang_bao_cao.md"))
+def test_packaging_rejects_crlf_converted_snapshot(tmp_path):
+    """A snapshot rewritten with CRLF line endings must fail the pre-zip SHA-256 check."""
+    import shutil
+    import sys
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from package_submission import verify_snapshots
+
+    assert verify_snapshots(ROOT) > 0
+    source = ROOT / "data/saved_runs/group_asym"
+    target = tmp_path / "data/saved_runs/group_asym"
+    shutil.copytree(source, target)
+    snapshot = next(target.rglob("full-asym.json"))
+    snapshot.write_bytes(snapshot.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    with pytest.raises(ValueError):
+        verify_snapshots(tmp_path)
+
+
+def test_report_has_the_eight_required_sections_in_order():
+    headings = re.findall(r"^## (.+)$", (ROOT / "report/bao_cao.md").read_text(encoding="utf-8"), flags=re.M)
+    assert headings == [
+        "1. Bài toán, dữ liệu và sự thật đối chứng",
+        "2. Các phương án số học được so sánh",
+        "3. Độ chính xác: sai số đo được và nguồn gốc",
+        "4. Độ phức tạp và chi phí",
+        "5. Ưu điểm và nhược điểm",
+        "6. Bảng quyết định và thí nghiệm nghịch",
+        "7. Định lượng bất định",
+        "8. Hạn chế, dự đoán sai và điều sẽ làm khác",
+    ]
+
+
+def test_report_section_references_in_assignment_exist():
+    report = (ROOT / "report/bao_cao.md").read_text(encoding="utf-8")
+    sections = set(re.findall(r"^#{2,3} (\d+(?:\.\d+)?)\.? ", report, flags=re.M))
+    cited = set()
+    for first, last in re.findall(r"§(\d+(?:\.\d+)?)(?:–(\d+(?:\.\d+)?))?", (ROOT / "report/phan_cong.md").read_text(encoding="utf-8")):
+        cited.add(first)
+        if last:
+            cited.add(last)
+    assert cited <= sections
+
+
+@pytest.mark.parametrize("filename", ("README.md", "PROJECT_HANDOFF.md", "report/bao_cao.md", "report/bao_ve_tv3.md", "report/lambda.md", "report/phan_cong.md", "results/bang_bao_cao.md"))
 def test_local_report_links_exist(filename):
     path = ROOT / filename
     targets = re.findall(r"\]\(([^#)]+)(?:#[^)]*)?\)", path.read_text(encoding="utf-8"))
@@ -84,6 +127,12 @@ def test_result_csv_has_required_fields_and_benchmarks():
         rows = list(reader)
     assert any(row["bai_toan"] == "CPU benchmark/quantize" for row in rows)
     assert not any("bin_edge" in row["phuong_an"] for row in rows)
+    # One naming scheme, an owner on every row, and an explicit meaning for sai_so.
+    label = re.compile(r"^[a-z0-9_]+(/INT(4|8))?(/[a-z0-9_]+)?$")
+    note = re.compile(r"^ThanhVien[1-4]; metric=(weight_mse|logits_l2|delta_nll|delta_ppl|none)(;|$)")
+    assert [r["phuong_an"] for r in rows if not label.match(r["phuong_an"])] == []
+    assert [r["ghi_chu"] for r in rows if not note.match(r["ghi_chu"])] == []
+    assert all(r["sai_so"] == "" for r in rows if "metric=none" in r["ghi_chu"])
 
 
 def test_owner_mapping_is_explicit():

@@ -5,7 +5,7 @@ from itertools import combinations
 
 import numpy as np
 
-from src.experiments import interval
+from src.uncertainty import interval
 
 
 def documents(evaluation: dict) -> dict[int, dict]:

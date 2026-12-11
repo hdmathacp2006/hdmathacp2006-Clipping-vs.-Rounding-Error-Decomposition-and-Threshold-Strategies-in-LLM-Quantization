@@ -253,6 +253,17 @@ def log_softmax_nll(logits: np.ndarray, targets: Sequence[int]) -> float:
     return float(np.sum(log_sum_exp - target_logits, dtype=np.float64))
 
 
+def kl_divergence(ref_logits: np.ndarray, q_logits: np.ndarray) -> float:
+    """Sum over positions of KL(softmax(ref) || softmax(q)) in nats, computed in float64."""
+    ref = np.asarray(ref_logits, dtype=np.float64)
+    q = np.asarray(q_logits, dtype=np.float64)
+    log_p = ref - ref.max(axis=-1, keepdims=True)
+    log_p -= np.log(np.exp(log_p).sum(axis=-1, keepdims=True))
+    log_q = q - q.max(axis=-1, keepdims=True)
+    log_q -= np.log(np.exp(log_q).sum(axis=-1, keepdims=True))
+    return float(np.sum(np.exp(log_p) * (log_p - log_q)))
+
+
 class ModelEvaluator:
     """Evaluate a ``LogitsModel`` over ``TokenWindow`` slices with exact FP64 NLL."""
 
@@ -282,14 +293,16 @@ class ModelEvaluator:
         window: TokenWindow,
         sample_slice: np.ndarray,
         reference: bool,
-    ) -> tuple[float, float]:
-        """Store reference logits or return squared L2 error against cached FP32 logits."""
+    ) -> tuple[float, float, float]:
+        """Store reference logits, or return (squared L2 error, squared reference norm, summed KL(ref || q))."""
         if reference:
             self.cache.put(window.window_index, sample_slice)
-            return 0.0, 0.0
+            return 0.0, 0.0, 0.0
         ref = self.cache.get(window.window_index).astype(np.float64)
-        diff = sample_slice.astype(np.float64) - ref
-        return float(np.sum(diff * diff, dtype=np.float64)), float(np.sum(ref * ref, dtype=np.float64))
+        q = np.asarray(sample_slice, dtype=np.float64)
+        diff = q - ref
+        return (float(np.sum(diff * diff, dtype=np.float64)), float(np.sum(ref * ref, dtype=np.float64)),
+                kl_divergence(ref, q))
 
     def evaluate(
         self,
@@ -303,7 +316,7 @@ class ModelEvaluator:
         last_print = t0
         doc_nll: dict[int, float] = {}
         doc_tok: dict[int, int] = {}
-        sq_err_sum, sq_ref_sum, done = 0.0, 0.0, 0
+        sq_err_sum, sq_ref_sum, kl_sum, positions, done = 0.0, 0.0, 0.0, 0, 0
         total_win = len(self.windows)
 
         use_batch = hasattr(self.model, "score_batch") and batch_size > 1
@@ -322,9 +335,11 @@ class ModelEvaluator:
             for w, (nll, sample_slice) in zip(batch, scored, strict=True):
                 doc_nll[w.doc_index] = doc_nll.get(w.doc_index, 0.0) + nll
                 doc_tok[w.doc_index] = doc_tok.get(w.doc_index, 0) + (len(w.token_ids) - w.scored_start)
-                d_err, d_ref = self.record_window_sample(w, sample_slice, reference)
+                d_err, d_ref, d_kl = self.record_window_sample(w, sample_slice, reference)
                 sq_err_sum += d_err
                 sq_ref_sum += d_ref
+                kl_sum += d_kl
+                positions += len(sample_slice)
             done += len(batch)
             now = time.perf_counter()
             if total_win >= 16 and (done == len(batch) or done == total_win or now - last_print >= 5.0):
@@ -352,6 +367,8 @@ class ModelEvaluator:
             "total_tokens": total_tokens,
             "logits_l2": logits_l2,
             "logits_relative_l2": logits_rel,
+            "logits_kl": 0.0 if reference else kl_sum / max(positions, 1),
+            "logits_positions": positions,
             "elapsed_s": elapsed_s,
             "doc_stats": doc_stats,
         }

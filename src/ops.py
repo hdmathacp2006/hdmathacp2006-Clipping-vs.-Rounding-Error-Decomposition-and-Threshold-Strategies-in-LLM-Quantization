@@ -39,6 +39,10 @@ class ArrayOps(Protocol):
         """Compute float64 scale, standard deviation, and excess kurtosis."""
         ...
 
+    def abs_moments(self, values: Any) -> tuple[float, float]:
+        """Return ``(mean |x|, max |x|)`` in one pass over ``|x|``: all a per-tensor threshold needs."""
+        ...
+
     def clip_round_int8(
         self,
         values_f64: Any,
@@ -116,6 +120,11 @@ class NumpyOps:
     """Pure NumPy float64 implementation of ``ArrayOps`` for CPU execution."""
 
     name: str = "numpy"
+
+    def abs_moments(self, values: Any) -> tuple[float, float]:
+        """Return ``(mean |x|, max |x|)``; one float64 temporary of size N."""
+        abs_arr = np.abs(np.asarray(values, dtype=np.float64))
+        return (float(abs_arr.mean()), float(abs_arr.max())) if abs_arr.size else (0.0, 0.0)
 
     def stats(self, values: Any) -> TensorStats:
         """Compute float64 summary statistics for a NumPy array."""
@@ -380,6 +389,13 @@ class TorchOps:
     """PyTorch float64 implementation of ``ArrayOps`` for GPU/A100 execution."""
 
     name: str = "torch"
+
+    def abs_moments(self, values: Any) -> tuple[float, float]:
+        """Return ``(mean |x|, max |x|)`` in float64."""
+        import torch
+
+        abs_t = torch.abs(values.detach().to(dtype=torch.float64))
+        return (float(abs_t.mean().item()), float(abs_t.max().item())) if abs_t.numel() else (0.0, 0.0)
 
     def stats(self, values: Any) -> TensorStats:
         """Compute float64 summary statistics for a PyTorch tensor."""

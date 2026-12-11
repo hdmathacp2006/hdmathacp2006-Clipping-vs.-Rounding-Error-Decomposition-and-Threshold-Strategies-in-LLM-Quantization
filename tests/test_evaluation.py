@@ -14,7 +14,7 @@ from src.evaluator import (
     build_windows,
     verify_no_duplicate_scored_tokens,
 )
-from src.experiments import paired_document_bootstrap, token_iid_bootstrap
+from src.uncertainty import paired_document_bootstrap, token_iid_bootstrap
 
 
 class FixedLogitsModel:
@@ -72,7 +72,18 @@ def test_model_evaluator_ppl_and_logits_l2() -> None:
     assert ref_eval["logits_l2"] == 0.0
     assert q_eval["logits_l2"] > 0.0
     assert q_eval["logits_relative_l2"] > 0.0
+    assert ref_eval["logits_kl"] == 0.0 and q_eval["logits_kl"] > 0.0
+    assert q_eval["logits_positions"] == len(windows)
     assert math.isfinite(ref_eval["ppl"]) and math.isfinite(q_eval["ppl"])
+
+
+def test_kl_divergence_matches_hand_value_and_ignores_logit_shift() -> None:
+    from src.evaluator import kl_divergence
+
+    ref = np.log(np.array([[0.5, 0.25, 0.25]]))
+    q = np.log(np.array([[0.25, 0.5, 0.25]]))
+    assert kl_divergence(ref, q) == pytest.approx(0.25 * math.log(2))  # 0.5 ln2 - 0.25 ln2
+    assert kl_divergence(ref, ref + 7.0) == pytest.approx(0.0, abs=1e-15)
 
 
 def test_paired_bootstrap_vs_token_iid_width() -> None:

@@ -1,4 +1,4 @@
-"""Numerical properties of production strategies and the historical histogram."""
+"""Numerical checks: strategy registry, hand-computed MSE, Group128/Asym properties, legacy histogram selector."""
 from __future__ import annotations
 
 import numpy as np
@@ -6,7 +6,8 @@ import pytest
 
 from src.ops import NUMPY_OPS
 from src.quantize import qmax_for_bits, quantize_tensor
-from src.strategies import ClipWeightedHistogramMse, ThresholdRequest
+from src.legacy.histogram import ClipWeightedHistogramMse
+from src.strategies import ThresholdRequest
 
 
 def test_build_all_strategies_has_four_canonical_methods() -> None:
@@ -65,12 +66,29 @@ def test_measured_mse_uses_all_weights_as_denominator():
     assert (errors.mse_clip, errors.mse_round, errors.mse_total) == (0.25, 0.0625, 0.3125)
 
 
+def test_group128_hand_computed_two_groups() -> None:
+    """TV4 hand case: G=4, INT4 (Q=7), scales 1/7 and 2/7, ties round half to even.
+
+    Group 1 = [1/7, -1, 0.5, 0]: 0.5*7 = 3.5 -> 4, error 1/14.
+    Group 2 = [2, 0.3, -1, 2/7]: 0.3*3.5 = 1.05 -> 1, error 1/70; -1*3.5 = -3.5 -> -4, error 1/7.
+    SSE_round = 1/196 + 1/4900 + 1/49 = 126/4900, MSE = 126/39200; no clipping.
+    """
+    from src.quantize import quantize_groupwise_numpy
+
+    values = np.array([1 / 7, -1, 0.5, 0, 2, 0.3, -1, 2 / 7])
+    result, scales = quantize_groupwise_numpy(values, bits=4, group_size=4)
+    np.testing.assert_allclose(scales, [1 / 7, 2 / 7], rtol=1e-15)
+    np.testing.assert_array_equal(result.codes, [1, -7, 4, 0, 7, 1, -4, 1])
+    assert result.breakdown.mse_clip == 0.0
+    assert result.breakdown.mse_round == pytest.approx(126 / 39200, rel=1e-12)
+
+
 def test_group128_asym_integer_zp_preserves_zero_and_beats_fixture_mse() -> None:
     """Verify Group128Asym uses integer zero-point (Q(0)==0), excludes tail padding, and cuts INT4 MSE >30%."""
     from pathlib import Path
 
     from src.config import Config
-    from src.experiments import fixture
+    from src.sweep import fixture
     from src.strategies import Group128Asym, Group128Quant
 
     rng = np.random.default_rng(99)
@@ -105,7 +123,7 @@ def test_modal_group_asym_entrypoint_available() -> None:
 
 def test_groupwise_edge_cases_and_synthetic_generator() -> None:
     """Verify empty inputs, invalid parameters, and SyntheticGenerator determinism."""
-    from src.experiments import SyntheticGenerator
+    from src.synthetic import SyntheticGenerator
     from src.quantize import quantize_groupwise, quantize_groupwise_asym
 
     empty = np.array([], dtype=np.float64)
@@ -126,7 +144,7 @@ def test_groupwise_edge_cases_and_synthetic_generator() -> None:
 
 def test_complexity_benchmark_dispatches_group128_asym_quantize(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify benchmark() dispatches group128_asym quantize phase to quantize_groupwise_asym."""
-    import src.experiments as exp
+    import src.complexity as exp
 
     called: list[str] = []
     orig_asym = exp.quantize_groupwise_asym

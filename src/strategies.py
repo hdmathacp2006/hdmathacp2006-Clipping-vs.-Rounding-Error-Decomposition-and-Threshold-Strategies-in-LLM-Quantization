@@ -52,10 +52,3 @@ def build_all_strategies(quant_cfg: dict[str, Any]) -> dict[str, ClipStrategy]:
         Group128Quant.name: Group128Quant(group_size=group_size),
     }
 
-
-def __getattr__(name: str) -> Any:
-    if name == "ClipWeightedHistogramMse":
-        from src.legacy_histogram import ClipWeightedHistogramMse
-
-        return ClipWeightedHistogramMse
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

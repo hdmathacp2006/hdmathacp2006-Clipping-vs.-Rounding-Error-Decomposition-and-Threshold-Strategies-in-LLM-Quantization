@@ -2,7 +2,8 @@ import numpy as np
 import pytest
 
 from src.evaluator import log_softmax_nll
-from src.experiments import compare_lambda_pair as compare, interval
+from src.legacy.histogram import compare_lambda_pair as compare
+from src.uncertainty import interval
 
 
 def test_uniform_logits_have_hand_calculated_nll():
