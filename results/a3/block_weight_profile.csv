@@ -1,9 +1,0 @@
-max_sigma_low,max_sigma_high,p4_times_group_ge_one,tensors,total_tensors,tensor_fraction
-0,4,false,8,196,0.0408163265306
-0,4,true,0,196,0
-4,8,false,171,196,0.872448979592
-4,8,true,0,196,0
-8,32,false,17,196,0.0867346938776
-8,32,true,0,196,0
-32,inf,false,0,196,0
-32,inf,true,0,196,0

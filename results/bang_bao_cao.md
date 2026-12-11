@@ -8,25 +8,21 @@
 | original | 4 | tensor | P99.25 | 1.53309413141e-05 | 2.29914840014e-05 | 3.83224253155e-05 |
 | original | 4 | group | P99.75 | 1.61346091099e-06 | 2.73269944782e-05 | 2.89404553892e-05 |
 | original | 4 | group_asym | P99.75 | 9.34073389445e-07 | 1.9097165734e-05 | 2.00312391235e-05 |
-| original | 8 | tensor | P100 | 0 | 4.23349458317e-07 | 4.23349458317e-07 |
-| original | 8 | group | P100 | 0 | 9.77698461617e-08 | 9.77698461617e-08 |
-| original | 8 | group_asym | P100 | 5.68561958452e-10 | 7.12969662782e-08 | 7.18655282366e-08 |
+| original | 8 | tensor | P99.995 | 2.67317537478e-08 | 3.75023799803e-07 | 4.01755553551e-07 |
+| original | 8 | group | P99.999 | 2.58153745755e-11 | 9.76873111228e-08 | 9.77131264974e-08 |
+| original | 8 | group_asym | P99.999 | 6.27380749279e-10 | 7.12275690536e-08 | 7.18549498029e-08 |
 
 [Nguồn · a3/threshold_minima.csv](../results/a3/threshold_minima.csv)
 
 <!-- methods -->
 ### Bốn cấu hình INT4 trên fixture
 
-| Phương án | Mẫu | MSE cắt | MSE tròn | MSE tổng |
-| --- | --- | --- | --- | --- |
-| minmax | original | 0 | 0.000136519274909 | 0.000136519274909 |
-| aciq_laplace | original | 8.5716338567e-06 | 3.2537383707e-05 | 4.11090175637e-05 |
-| group128_asym | original | 1.93840565367e-07 | 2.05673227736e-05 | 2.0761163339e-05 |
-| group128_quant | original | 0 | 3.27102523728e-05 | 3.27102523728e-05 |
-| minmax | outlier | 0 | 0.00141779289034 | 0.00141779289034 |
-| aciq_laplace | outlier | 0.000903029155551 | 3.32119183004e-05 | 0.000936241073851 |
-| group128_asym | outlier | 7.54297831418e-06 | 3.37397388402e-05 | 4.12827171543e-05 |
-| group128_quant | outlier | 0 | 5.09355034045e-05 | 5.09355034045e-05 |
+| Phương án | Mẫu | MSE cắt | MSE tròn | MSE tổng | Tỉ lệ về mã 0 |
+| --- | --- | --- | --- | --- | --- |
+| minmax | original | 0 | 0.000137 | 0.000137 | 45.6% |
+| aciq_laplace | original | 8.57e-06 | 3.25e-05 | 4.11e-05 | 23.9% |
+| group128_asym | original | 1.94e-07 | 2.06e-05 | 2.08e-05 | 18.2% |
+| group128_quant | original | 0 | 3.27e-05 | 3.27e-05 | 22.2% |
 
 [Nguồn · a3/method_comparison.csv](../results/a3/method_comparison.csv)
 
@@ -64,86 +60,216 @@
 | Bit | Số hàng | Ngưỡng | CI 95% | Lượt |
 | --- | --- | --- | --- | --- |
 | 4 | 1024 | 0.11746 | [0.1104; 0.12402] | 2000 |
-| 8 | 1024 | 0.28516 | [0.23335; 0.28516] | 2000 |
+| 8 | 1024 | 0.27036 | [0.23335; 0.2822] | 2000 |
 
 [Nguồn · a3/threshold_uncertainty.csv](../results/a3/threshold_uncertainty.csv)
 
-<!-- aligned -->
-### Ngưỡng chọn trên sáu lớp, đánh giá trên 22 lớp
+<!-- sources -->
+### Tác hại đo trực tiếp: chỉ cắt và chỉ làm tròn (GPU, 62 tài liệu, CI 95% ghép cặp)
 
-| Bit | Lưới | Phân vị chọn | MSE chuẩn hóa | Giảm so với P100 |
-| --- | --- | --- | --- | --- |
-| 4 | group | P99 | 0.014275 | 8.48% |
-| 4 | group_asym | P99.5 | 0.010605 | 4.54% |
-| 4 | tensor | P99 | 0.020193 | 65.62% |
-| 8 | group | P100 | 4.7668e-05 | 0.00% |
-| 8 | group_asym | P100 | 3.8635e-05 | 0.00% |
-| 8 | tensor | P100 | 0.00018163 | 0.00% |
+| Phương án | MSE chỉ cắt | ΔNLL/token chỉ cắt | MSE chỉ tròn | ΔNLL/token chỉ tròn | k_cắt / k_tròn |
+| --- | --- | --- | --- | --- | --- |
+| ACIQ INT4 | 2.9e-06 | +0.8328 [+0.8111; +0.8541] | 2.94e-05 | +0.4998 [+0.4807; +0.5186] | 16.9 [16.2; 17.6] |
+| ACIQ INT8 | 2.18e-07 | +0.0703 [+0.0671; +0.0734] | 3.77e-07 | +0.0109 [+0.0101; +0.0118] | 11.1 [10.2; 12.1] |
+| Group128@P99,75 INT4 | 3.39e-07 | +0.0261 [+0.0240; +0.0281] | 1.74e-05 | +0.2616 [+0.2535; +0.2700] | 5.12 [4.7; 5.55] |
+| Group128@P99,75 INT8 | 3.39e-07 | +0.0261 [+0.0240; +0.0281] | 5.3e-08 | +0.0030 [+0.0026; +0.0035] | 1.34 [1.13; 1.6] |
 
-[Nguồn · a3/block_calibration.csv](../results/a3/block_calibration.csv)
+[Nguồn · a3/source_harm.csv](../results/a3/source_harm.csv)
 
-<!-- aligned_ci -->
-### Cực tiểu trên lớp giữ lại và CI theo cụm lớp
+<!-- blocks -->
+### Ngưỡng tối ưu p* trên 21 khối liền kề giữ đuôi (3 lớp × 7 phép chiếu)
 
-| Bit | Lưới | Cực tiểu | CI phân vị 95% | Chạm P100 |
-| --- | --- | --- | --- | --- |
-| 4 | group | P99.5 | [P99.5; P99.5] | 0% |
-| 4 | group_asym | P99.5 | [P99.5; P99.5] | 0% |
-| 4 | tensor | P99 | [P99; P99.25] | 0% |
-| 8 | group | P100 | [P100; P100] | 100% |
-| 8 | group_asym | P100 | [P100; P100] | 100% |
-| 8 | tensor | P100 | [P100; P100] | 100% |
+| Lưới | Trung vị p* | CI 95% trung vị (bootstrap tensor) | Khoảng p* | Phần tròn tại p* | Tensor có p* = P100 |
+| --- | --- | --- | --- | --- | --- |
+| Group128 INT4 | P99,5 | [P99,5; P99,5] | P99 – P99,95 | 89% | 0% |
+| Group128Asym INT4 | P99,5 | [P99,5; P99,75] | P99,5 – P99,95 | 94% | 0% |
+| Per-tensor INT4 | P99,25 | [P99; P99,5] | P98,5 – P99,5 | 54% | 0% |
+| Group128 INT8 | P99,999 | [P99,999; P99,999] | P99,995 – P100 | 100% | 19% |
+| Group128Asym INT8 | P99,999 | [P99,999; P99,999] | P99,995 – P100 | 99% | 10% |
+| Per-tensor INT8 | P99,999 | [P99,995; P99,999] | P99,995 – P100 | 83% | 5% |
 
-[Nguồn · a3/block_threshold_ci.csv](../results/a3/block_threshold_ci.csv)
-
-<!-- restore_slopes -->
-### Hồi quy log–log của khôi phục CPU
-
-| Định dạng | Đại lượng | Lý thuyết | Độ dốc | R² |
-| --- | --- | --- | --- | --- |
-| BF16 | median_seconds | O(N) | 1.086 | 0.983 |
-| BF16 | peak_traced_bytes | O(N) | 0.999 | 1.000 |
-| FP16 | median_seconds | O(N) | 1.022 | 0.997 |
-| FP16 | peak_traced_bytes | O(N) | 0.999 | 1.000 |
-| INT4 | median_seconds | O(N) | 0.983 | 0.990 |
-| INT4 | peak_traced_bytes | O(N) | 0.945 | 0.999 |
-| INT8 | median_seconds | O(N) | 1.075 | 0.987 |
-| INT8 | peak_traced_bytes | O(N) | 0.940 | 0.999 |
-
-[Nguồn · a3/restore_slopes.csv](../results/a3/restore_slopes.csv)
+[Nguồn · a3/blocks_summary.csv](../results/a3/blocks_summary.csv)
 
 <!-- complexity -->
-### Hệ số góc log–log trên toàn dải / dải lớn
+### Thời gian, bộ nhớ và bộ đệm theo N (độ dốc toàn dải / dải lớn, CI 95% bootstrap lần lặp)
 
-| Phương án | Pha | Thời gian lý thuyết | Thời gian | RSS | Cấp phát thêm |
-| --- | --- | --- | --- | --- | --- |
-| minmax | select | O(N) | 1.158 / 1.010 | 0.369 / 0.689 | 1.000 / 1.000 |
-| minmax | quantize | O(N) | 1.133 / 1.097 | 0.395 / 0.721 | 1.000 / 1.000 |
-| aciq_laplace | select | O(N + K) | 1.032 / 1.040 | 0.369 / 0.689 | 1.000 / 1.000 |
-| aciq_laplace | quantize | O(N) | 1.124 / 1.107 | 0.395 / 0.721 | 1.000 / 1.000 |
-| group128_asym | select | O(N) | 0.886 / 1.006 | 0.232 / 0.482 | 0.997 / 1.000 |
-| group128_asym | quantize | O(N) | 0.983 / 1.096 | 0.411 / 0.740 | 0.999 / 1.000 |
-| group128_quant | select | O(N) | 0.966 / 1.001 | 0.278 / 0.558 | 0.998 / 1.000 |
-| group128_quant | quantize | O(N) | 1.086 / 1.084 | 0.392 / 0.717 | 0.999 / 1.000 |
+| Phương án | Pha | Bậc thời gian | Độ dốc thời gian | Độ dốc cấp phát | c lý thuyết / đo (B/trọng số) | N vượt L3 | ns/trọng số trong L2 / ngoài L3 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| minmax | select | O(N) | 1.18 / 0.97 [0.87; 1.05] | 1.000 | 8.00 / 8.00 | 1,179,648 | 6.55 / 12.7 |
+| minmax | quantize | O(N) | 1.14 / 1.15 [1.04; 1.27] | 1.000 | 50.00 / 50.00 | 325,420 | 96.8 / 169 |
+| aciq_laplace | select | O(N + K) | 1.10 / 1.09 [1.07; 1.14] | 1.000 | 8.00 / 8.00 | 1,179,648 | 11.5 / 13.8 |
+| aciq_laplace | quantize | O(N) | 1.29 / 1.40 [1.33; 1.78] | 1.000 | 50.00 / 50.00 | 325,420 | 105 / 161 |
+| group128_asym | select | O(N) | 0.90 / 0.87 [0.78; 1.03] | 1.000 | 8.31 / 8.31 | 1,157,049 | 16.6 / 10.9 |
+| group128_asym | quantize | O(N) | 1.03 / 1.08 [0.94; 1.15] | 1.000 | 57.44 / 57.45 | 288,434 | 129 / 158 |
+| group128_quant | select | O(N) | 0.80 / 0.90 [0.86; 0.99] | 1.000 | 16.06 / 16.06 | 784,389 | 27 / 15.3 |
+| group128_quant | quantize | O(N) | 1.22 / 1.25 [1.16; 1.43] | 1.000 | 49.12 / 49.12 | 330,405 | 102 / 227 |
 
-[Nguồn · tv3/complexity_slopes.csv](../results/tv3/complexity_slopes.csv)
+[Nguồn · tv3/complexity_slopes.csv](../results/tv3/complexity_slopes.csv) · [memory_constant.csv](../results/tv3/memory_constant.csv) · [cache_levels.csv](../results/tv3/cache_levels.csv) · [complexity_summary.csv](../results/tv3/complexity_summary.csv)
+
+<!-- decision -->
+### Bảng quyết định: đặc tính đo được → lựa chọn → bằng chứng
+
+| Đặc tính X (đo được) | Chọn Y | Bằng chứng Z |
+| --- | --- | --- |
+| Bit = 8 (fixture, cả ba lưới) | Ngưỡng ≥ P99,995: gần như không cắt | Cực tiểu lưới: tensor P99.995, group P99.999, group_asym P99.999 |
+| Ngoại lai 4σ, pG ≤ 0,5 (G = 128) | Group128 | Δ = -0.000718, CI [-0.0011; -0.00031] (Group − ACIQ, 30 seed) |
+| Ngoại lai 4σ, pG = 1 | Chưa phân biệt; giữ cả hai | Δ = -0.000139, CI [-0.00046; 0.00019] |
+| Ngoại lai 4σ, pG ≥ 2 | ACIQ | Δ = 0.000664, CI [0.00039; 0.00095] |
+| Ngoại lai 8σ, mọi pG > 0 đã thử | Group128Asym, rồi Group128 | Δ Asym − ACIQ = -0.332 … -0.027; Δ Group − ACIQ = -0.319 … -0.0129 |
+| Chỉ có scale theo tensor; ngoại lai mật độ 0.1%: ≥ 32σ; mật độ 1.0%: ≥ 8σ; mật độ 5.0%: ≥ 8σ | MinMax hơn ACIQ | Δ ACIQ − MinMax = 0.146 … 204, mọi CI > 0 |
+| Chỉ có scale theo tensor; ngoại lai nhỏ hơn các ngưỡng trên | ACIQ hơn MinMax | Δ ACIQ − MinMax = -0.302 … -0.0795, mọi CI < 0 |
+| Nhóm đã khớp lưới đối xứng (dịch tâm 0) | Group128 đối xứng | Δ Asym − Sym = 0.00169 |
+| Nhóm lệch tâm (dịch > 0 đã thử) | Group128Asym | Δ Asym − Sym = -0.00816 … -0.000605 |
+
+[Nguồn · a3/outlier_reversal_summary.csv](../results/a3/outlier_reversal_summary.csv) · [decision_table.csv](../results/a3/decision_table.csv) · [threshold_minima.csv](../results/a3/threshold_minima.csv) · [midpoint_shift.csv](../results/a3/midpoint_shift.csv)
+
+<!-- traits -->
+### Đặc tính đo được của tensor thật
+
+| Tensor | max abs(w)/σ | Kurtosis | pG (abs(w) ≥ 4σ) | pG (abs(w) ≥ 8σ) |
+| --- | --- | --- | --- | --- |
+| fixture original | 7.52 (ước √2·β: 6.99) | 4.95 | 0.281 | 0 |
+| fixture outlier | 57.9 (ước √2·β: 69.1) | 1.38e+03 | 0.0781 | 0.0156 |
+| Qwen, 196/196 tensor (σ = √2·β ước từ ACIQ) | P10/P50/P90 = 8.33/14.7/21.7; ≥ 8σ: 91%; ≥ 32σ: 1% | — | — | — |
+
+[Nguồn · a3/fixture_traits.csv](../results/a3/fixture_traits.csv) · [qwen_tensor_traits.csv](../results/a3/qwen_tensor_traits.csv)
+
+<!-- dequant -->
+### Giải lượng tử về FP32 (độ dốc toàn dải / dải lớn; N = 4,194,304)
+
+| Định dạng | Độ dốc | ns/trọng số | GB/s |
+| --- | --- | --- | --- |
+| int4_group | 0.983 / 0.850 | 16.3 | 0.278 |
+| int8_group | 1.105 / 0.835 | 10.2 | 0.495 |
+| float16 | 1.107 / 0.995 | 15.1 | 0.398 |
+| bfloat16 | 1.158 / 0.928 | 13.1 | 0.457 |
+
+[Nguồn · tv3/dequant_cost.csv](../results/tv3/dequant_cost.csv) · [dequant_slopes.csv](../results/tv3/dequant_slopes.csv)
+
+<!-- block_decision -->
+### Bảng quyết định áp lên 21 khối thật (INT4, MSE tổng)
+
+| Bảng chọn | Số khối | Khớp cực tiểu đo | Phương án thắng đo được |
+| --- | --- | --- | --- |
+| group128_asym | 18 | 18/18 | group128_asym ×18 |
+| group128_quant | 3 | 0/3 | group128_asym ×3 |
+| Tổng | 21 | 18/21 | — |
+
+[Nguồn · a3/blocks_decision.csv](../results/a3/blocks_decision.csv)
+
+<!-- k_rule -->
+### Quy tắc k: cực tiểu k·MSE cắt + MSE tròn + MSE chéo trên 21 khối (hai đầu CI của k: xem CSV)
+
+| Nguồn k | Lựa chọn | k | Trung vị p*_k | Khoảng | p*_k = P100 | ΔNLL siêu cộng tính |
+| --- | --- | --- | --- | --- | --- | --- |
+| group128_p9975 INT4 | k = 1 (cực tiểu MSE) | 1 | P99,5 | P99 – P99,95 | 0% | +0.014 |
+| group128_p9975 INT4 | k điểm | 5.12 | P99,9 | P99,9 – P99,99 | 0% | +0.014 |
+| group128_p9975 INT8 | k = 1 (cực tiểu MSE) | 1 | P99,999 | P99,995 – P100 | 19% | +0.001 |
+| group128_p9975 INT8 | k điểm | 1.34 | P99,999 | P99,995 – P100 | 19% | +0.001 |
+| aciq_laplace INT4 | k = 1 (cực tiểu MSE) | 1 | P99,25 | P98,5 – P99,5 | 0% | +0.669 |
+| aciq_laplace INT4 | k điểm | 16.9 | P99,975 | P99,9 – P99,995 | 0% | +0.669 |
+
+[Nguồn · a3/k_rule.csv](../results/a3/k_rule.csv)
+
+<!-- signal -->
+### Sai số đầu ra một lớp y = E·x so với tín hiệu W·x (21 khối, 64 đầu vào N(0, I))
+
+| Phương án | Tỉ lệ bị cắt | corr(y_cắt, Wx) trung vị [min; max] | corr(y_tròn, Wx) trung vị [min; max] | R tương tác |
+| --- | --- | --- | --- | --- |
+| aciq_laplace INT4 | 0.23% | +0.229 [+0.08; +0.46] | +0.001 [-0.04; +0.05] | 0.9990 |
+| aciq_laplace INT8 | 0.01% | +0.106 [+0.00; +0.29] | +0.012 [-0.15; +0.05] | 1.0000 |
+| group128_p9975 INT4 | 0.77% | +0.219 [+0.15; +0.30] | -0.001 [-0.05; +0.09] | 1.0006 |
+| group128_p9975 INT8 | 0.77% | +0.219 [+0.15; +0.30] | +0.008 [-0.05; +0.06] | 1.0012 |
+
+[Nguồn · a3/signal_correlation_summary.csv](../results/a3/signal_correlation_summary.csv)
+
+<!-- bounds -->
+### Cận sai số làm tròn của chính phép đo
+
+| Kiểm tra | Số hàng | Cận | max (sai lệch / cận) | Vi phạm |
+| --- | --- | --- | --- | --- |
+| Đồng nhất SSE, fixture | 192 | γ_(n+10)·(SSE + SSE_c + SSE_r + 2√(SSE_c·SSE_r)) | 0.00027 | 0 |
+| Đồng nhất SSE, blocks | 2016 | γ_(n+10)·(SSE + SSE_c + SSE_r + 2√(SSE_c·SSE_r)) | 3.3e-05 | 0 |
+| Khôi phục FP32 so với FP64, 21 khối | 126 | (2u₃₂ + u₃₂²)·abs(ŵ) | 0.93 | 0 (ΔMSE tương đối ≤ 2e-07) |
+
+[Nguồn · a3/identity_bound.csv](../results/a3/identity_bound.csv) · [fp32_dequant_bound.csv](../results/a3/fp32_dequant_bound.csv)
+
+<!-- memory -->
+### Hằng số bộ nhớ c (byte/trọng số): lý thuyết và đo tracemalloc; mốc bộ đệm
+
+| Phương án | Pha | c lý thuyết | c đo | Lệch | N vượt L2 / L3 | ns/trọng số trong L2 / ngoài L3 |
+| --- | --- | --- | --- | --- | --- | --- |
+| minmax | select | 8.00 | 8.00 | +0.0% | 917,504 / 1,179,648 | 6.55 / 12.7 |
+| minmax | quantize | 50.00 | 50.00 | +0.0% | 253,105 / 325,420 | 96.8 / 169 |
+| aciq_laplace | select | 8.00 | 8.00 | +0.0% | 917,504 / 1,179,648 | 11.5 / 13.8 |
+| aciq_laplace | quantize | 50.00 | 50.00 | +0.0% | 253,105 / 325,420 | 105 / 161 |
+| group128_asym | select | 8.31 | 8.31 | +0.0% | 899,927 / 1,157,049 | 16.6 / 10.9 |
+| group128_asym | quantize | 57.44 | 57.45 | +0.0% | 224,337 / 288,434 | 129 / 158 |
+| group128_quant | select | 16.06 | 16.06 | +0.0% | 610,081 / 784,389 | 27 / 15.3 |
+| group128_quant | quantize | 49.12 | 49.12 | +0.0% | 256,981 / 330,405 | 102 / 227 |
+
+[Nguồn · tv3/memory_constant.csv](../results/tv3/memory_constant.csv) · [cache_levels.csv](../results/tv3/cache_levels.csv)
+
+<!-- matmul -->
+### Nhân ma trận y = W·X, W 6144×2048, theo định dạng lưu (CPU, 16 token; shape nhỏ hơn: xem CSV)
+
+| Định dạng | MiB lưu | ms | × FP32 | Sai số tương đối của y |
+| --- | --- | --- | --- | --- |
+| float32 | 48.0 | 22.6 | 1 | 0 |
+| float16_native | 24.0 | 5.07e+03 | 224 | 0.00036 |
+| float16 | 24.0 | 165 | 7.29 | 0.00021 |
+| bfloat16 | 24.0 | 165 | 7.27 | 0.0033 |
+| int8_group | 12.4 | 164 | 7.24 | 0.0065 |
+| int4_group | 6.4 | 280 | 12.4 | 0.12 |
+| int4_group_blockwise | 6.4 | 989 | 43.7 | 0.12 |
+
+[Nguồn · tv3/matmul_cost.csv](../results/tv3/matmul_cost.csv)
+
+<!-- coverage -->
+### Độ phủ thực của CI 95% bootstrap tài liệu
+
+| Kịch bản | Số tài liệu | Cỡ cụm m | Độ phủ | Wilson 95% |
+| --- | --- | --- | --- | --- |
+| Gauss tổng hợp | 8 | 1 | 86.4% | [84.1%; 88.4%] |
+| Gauss tổng hợp | 62 | 1 | 95.2% | [93.7%; 96.4%] |
+| Plasmode độc lập | 8 | 1 | 87.6% | [85.4%; 89.5%] |
+| Plasmode độc lập | 16 | 1 | 88.5% | [86.4%; 90.3%] |
+| Plasmode độc lập | 32 | 1 | 94.5% | [92.9%; 95.8%] |
+| Plasmode độc lập | 62 | 1 | 93.4% | [91.7%; 94.8%] |
+| Plasmode cụm | 62 | 2 | 81.6% | [79.1%; 83.9%] |
+| Plasmode cụm | 62 | 4 | 63.4% | [60.4%; 66.3%] |
+
+[Nguồn · tv3/coverage.csv](../results/tv3/coverage.csv)
+
+<!-- group_grid -->
+### Cỡ nhóm G trên khối liền kề, INT4: đối xứng và bất đối xứng (trung vị 21 khối; INT8: xem CSV)
+
+| Bit | G | Bit/trọng số sym / asym | MSE/σ² sym | MSE/σ² asym | Asym/Sym | Khối Asym tốt hơn |
+| --- | --- | --- | --- | --- | --- | --- |
+| INT4 | 32 | 5 / 5.25 | 0.0102 | 0.00684 | 0.671 | 100% |
+| INT4 | 64 | 4.5 / 4.62 | 0.0129 | 0.00889 | 0.689 | 100% |
+| INT4 | 128 | 4.25 / 4.31 | 0.0161 | 0.0113 | 0.695 | 100% |
+| INT4 | 256 | 4.12 / 4.16 | 0.0199 | 0.0141 | 0.705 | 100% |
+| INT4 | 512 | 4.06 / 4.08 | 0.0258 | 0.0175 | 0.718 | 100% |
+
+[Nguồn · a3/blocks_group_grid_summary.csv](../results/a3/blocks_group_grid_summary.csv)
 
 <!-- model -->
 ### Chất lượng và chi phí lưu trữ cấp mô hình
 
-| Cấu hình | PPL | MSE cắt | MSE tròn | MSE tổng | Byte | Forward (s) |
-| --- | --- | --- | --- | --- | --- | --- |
-| aciq_laplace_int4 | 85.68896 | 2.905e-06 | 2.94e-05 | 3.231e-05 | 1949885435 | 0.52447 |
-| aciq_laplace_int8 | 12.63929 | 2.185e-07 | 3.772e-07 | 5.956e-07 | 2654529099 | 0.52456 |
-| bfloat16_storage | 11.57942 | — | — | — | 4063581558 | 0.52067 |
-| float16_storage | 11.57942 | — | — | — | 4063581241 | 0.52090 |
-| fp32_reference | 11.57942 | — | — | — | 6882415323 | 0.52133 |
-| group128_asym_int4 | 14.15118 | 1.17e-07 | 1.354e-05 | 1.366e-05 | 2004977043 | 0.52400 |
-| group128_asym_int8 | 11.58924 | 3.77e-10 | 4.693e-08 | 4.731e-08 | 2709620803 | 0.52506 |
-| group128_quant_int4 | 14.49724 | 0 | 1.915e-05 | 1.915e-05 | 1993944851 | 0.52361 |
-| group128_quant_int8 | 11.62884 | 0 | 5.833e-08 | 5.833e-08 | 2698588459 | 0.52527 |
-| minmax_int4 | 1.625084e+07 | 0 | 0.0006049 | 0.0006049 | 1949883283 | 0.52056 |
-| minmax_int8 | 12.35162 | 0 | 2.36e-06 | 2.36e-06 | 2654527291 | 0.52372 |
+| Cấu hình | PPL | MSE cắt | MSE tròn | Phần cắt / MSE | Trọng số bị cắt | Byte trọng số | Forward (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| aciq_laplace_int4 | 85.689 | 2.9e-06 | 2.94e-05 | 9.0% | 0.1525% | 1949885435 | 0.5245 |
+| aciq_laplace_int8 | 12.639 | 2.18e-07 | 3.77e-07 | 36.7% | 0.0028% | 2654529099 | 0.5246 |
+| bfloat16_storage | 11.579 | — | — | — | — | 4063581558 | 0.5207 |
+| float16_storage | 11.579 | — | — | — | — | 4063581241 | 0.5209 |
+| fp32_reference | 11.579 | — | — | — | — | 6882415323 | 0.5213 |
+| group128_asym_int4 | 14.151 | 1.17e-07 | 1.35e-05 | 0.9% | 0.9515% | 2004977043 | 0.5240 |
+| group128_asym_int8 | 11.589 | 3.77e-10 | 4.69e-08 | 0.8% | 0.7849% | 2709620803 | 0.5251 |
+| group128_quant_int4 | 14.497 | 0 | 1.92e-05 | 0.0% | 0.0000% | 1993944851 | 0.5236 |
+| group128_quant_int8 | 11.629 | 0 | 5.83e-08 | 0.0% | 0.0000% | 2698588459 | 0.5253 |
+| minmax_int4 | 1.6251e+07 | 0 | 0.000605 | 0.0% | 0.0000% | 1949883283 | 0.5206 |
+| minmax_int8 | 12.352 | 0 | 2.36e-06 | 0.0% | 0.0000% | 2654527291 | 0.5237 |
 
 [Nguồn · matrix/a3-final-20261206-232708/full/format_comparison.csv](../results/matrix/a3-final-20261206-232708/full/format_comparison.csv)
 
@@ -162,36 +288,11 @@
 
 [Nguồn · matrix/a3-final-20261206-232708/full/paired_ci.csv](../results/matrix/a3-final-20261206-232708/full/paired_ci.csv)
 
-<!-- intervention -->
-### Hiệu ứng ghép cặp của ablation
+<!-- harm -->
+### Chặn dưới tác hại của MSE cắt so với MSE tròn (INT8, cùng 62 tài liệu)
 
-| Hiệu ứng | Δ NLL/token | CI 95% | Δ NLL/đơn vị MSE |
-| --- | --- | --- | --- |
-| aciq_clip_only - fp32_reference | +0.070268 | [+0.067133; +0.073415] | 3.2165e+05 |
-| aciq_round_only - fp32_reference | +0.011005 | [+0.01017; +0.011911] | 29177 |
-| aciq_clip_round - fp32_reference | +0.087581 | [+0.083854; +0.091369] | 1.4704e+05 |
-| group128_p100 - fp32_reference | +0.22473 | [+0.21605; +0.23339] | 11734 |
-| group128_calibrated - fp32_reference | +2.3365 | [+2.2375; +2.4389] | 1.3409e+05 |
-| group128_calibrated - group128_p100 | +2.1118 | [+2.0179; +2.2093] | — |
-| clipping_x_rounding | +0.0063081 | [+0.0052587; +0.0073609] | — |
+| Đổi phương án | Δ MSE cắt | Δ MSE tròn | Δ NLL/token, CI 95% | k_cắt / k_tròn | k_cắt (nat/token trên 1 MSE) |
+| --- | --- | --- | --- | --- | --- |
+| MinMax INT8 → ACIQ INT8 | +2.18e-07 | -1.98e-06 | +0.0230 [+0.0182; +0.0279] | > 9.08 | > 8.34e+04 |
 
-[Nguồn · ablation/a3-ablation-20261207-233912/full/paired_ci.csv](../results/ablation/a3-ablation-20261207-233912/full/paired_ci.csv)
-
-<!-- native -->
-### Thời gian forward native
-
-| Định dạng | Activation | Kiểm tra | Giây/cửa sổ | RMS logits |
-| --- | --- | --- | --- | --- |
-| fp32_reference | float32 | baseline | 0.063844 | — |
-| float16_storage | float16 | baseline | 0.03766 | — |
-| bfloat16_storage | bfloat16 | baseline | 0.037976 | — |
-| minmax_int4 | bfloat16 | rejected_logits | — | 1.1094 |
-| minmax_int8 | bfloat16 | passed | 0.044851 | 0.0070728 |
-| aciq_laplace_int4 | bfloat16 | passed | 0.1881 | 0.015975 |
-| aciq_laplace_int8 | bfloat16 | passed | 0.045043 | 0.0062914 |
-| group128_asym_int4 | bfloat16 | passed | 0.51738 | 0.010604 |
-| group128_asym_int8 | bfloat16 | passed | 0.44212 | 0.0066405 |
-| group128_quant_int4 | bfloat16 | passed | 0.51728 | 0.0061261 |
-| group128_quant_int8 | bfloat16 | passed | 0.44204 | 0.0055923 |
-
-[Nguồn · native/a3-native-20261208-001437/full/inference.csv](../results/native/a3-native-20261208-001437/full/inference.csv)
+[Nguồn · matrix/a3-final-20261206-232708/full/paired_ci.csv](../results/matrix/a3-final-20261206-232708/full/paired_ci.csv)

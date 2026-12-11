@@ -1,0 +1,7 @@
+bits,granularity,tensors,median_p,ci_low,ci_high,min_p,max_p,lowest_tensor,highest_tensor,median_round_share,share_p100
+4,group,21,0.995,0.995,0.995,0.99,0.9995,model.layers.13.self_attn.v_proj.weight,model.layers.27.self_attn.k_proj.weight,0.888046949569,0
+4,group_asym,21,0.995,0.995,0.9975,0.995,0.9995,model.layers.0.self_attn.v_proj.weight,model.layers.27.self_attn.k_proj.weight,0.941249949612,0
+4,tensor,21,0.9925,0.99,0.995,0.985,0.995,model.layers.13.self_attn.v_proj.weight,model.layers.0.self_attn.k_proj.weight,0.535353939546,0
+8,group,21,0.99999,0.99999,0.99999,0.99995,1,model.layers.0.self_attn.o_proj.weight,model.layers.0.self_attn.v_proj.weight,0.999853668928,0.190476190476
+8,group_asym,21,0.99999,0.99999,0.99999,0.99995,1,model.layers.13.self_attn.q_proj.weight,model.layers.27.self_attn.o_proj.weight,0.991171150332,0.0952380952381
+8,tensor,21,0.99999,0.99995,0.99999,0.99995,1,model.layers.0.self_attn.v_proj.weight,model.layers.27.self_attn.k_proj.weight,0.82975915211,0.047619047619

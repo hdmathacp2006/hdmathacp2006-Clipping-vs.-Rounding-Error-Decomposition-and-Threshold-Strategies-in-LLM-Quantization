@@ -1,0 +1,17 @@
+method,phase,level,cache_bytes,working_bytes_per_weight,crossing_n
+minmax,select,L2,14680064,16,917504
+minmax,select,L3,18874368,16,1179648
+minmax,quantize,L2,14680064,58,253104.551724
+minmax,quantize,L3,18874368,58,325420.137931
+aciq_laplace,select,L2,14680064,16,917504
+aciq_laplace,select,L3,18874368,16,1179648
+aciq_laplace,quantize,L2,14680064,58,253104.551724
+aciq_laplace,quantize,L3,18874368,58,325420.137931
+group128_asym,select,L2,14680064,16.3125,899927.295019
+group128_asym,select,L3,18874368,16.3125,1157049.37931
+group128_asym,quantize,L2,14680064,65.4375,224337.176695
+group128_asym,quantize,L3,18874368,65.4375,288433.512894
+group128_quant,select,L2,14680064,24.0625,610080.581818
+group128_quant,select,L3,18874368,24.0625,784389.319481
+group128_quant,quantize,L2,14680064,57.125,256981.426696
+group128_quant,quantize,L3,18874368,57.125,330404.691466

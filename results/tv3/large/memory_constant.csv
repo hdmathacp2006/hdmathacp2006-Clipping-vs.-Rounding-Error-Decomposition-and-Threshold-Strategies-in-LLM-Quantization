@@ -1,0 +1,9 @@
+method,phase,theory_bytes_per_weight,measured_bytes_per_weight,relative_gap
+minmax,select,8,8,0
+minmax,quantize,50,50,0
+aciq_laplace,select,8,8,0
+aciq_laplace,quantize,50,50,0
+group128_asym,select,8.3125,8.3125,0
+group128_asym,quantize,57.4375,57.4453125,0.000136017410229
+group128_quant,select,16.0625,16.0625,0
+group128_quant,quantize,49.125,49.125,0

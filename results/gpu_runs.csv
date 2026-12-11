@@ -1,0 +1,12 @@
+snapshot,run_id,pilot,gpu,gpu_function_seconds
+decompose/e2-20261207/full/decompose.json,e2-20261207,false,NVIDIA A100 80GB PCIe,2193.42828998
+decompose/e2-20261207/pilot/decompose.json,e2-20261207,true,NVIDIA A100-SXM4-80GB,50.566293984
+decompose/krule-20261208/full/decompose.json,krule-20261208,false,NVIDIA A100-SXM4-80GB,461.834138584
+decompose/krule-20261208/pilot/decompose.json,krule-20261208,true,NVIDIA A100-SXM4-80GB,15.931500012
+group_asym/gasym-20261206-160353/full-asym.json,gasym-20261206-160353,false,NVIDIA A100-SXM4-80GB,257.452622165
+lambda_pair/tv3-20261206-160353/full-lambda1.json,tv3-20261206-160353,false,NVIDIA A100-SXM4-80GB,263.395063023
+lambda_pair/tv3-20261206-160353/full-lambda5.json,tv3-20261206-160353,false,NVIDIA A100-SXM4-80GB,257.242834076
+matrix/a3-final-20261206-232708/full/matrix.json,a3-final-20261206-232708,false,NVIDIA A100 80GB PCIe,1566.97804094
+matrix/a3-final-20261206-232708/pilot/matrix.json,a3-final-20261206-232708,true,NVIDIA A100-SXM4-80GB,73.914310498
+matrix/matrix-20261206-160353/full/matrix.json,matrix-20261206-160353,false,NVIDIA A100-SXM4-80GB,1295.11865749
+matrix/pilot-verify-20261206-185212/pilot/matrix.json,pilot-verify-20261206-185212,true,NVIDIA A100 80GB PCIe,59.788895671
